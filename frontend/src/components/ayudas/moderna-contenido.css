@@ -179,7 +179,7 @@ body.lm-moderna div[role='dialog'].fixed.inset-0 {
   background: rgba(5, 6, 15, 0.58); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
 body.lm-moderna :is([role='dialog'] > div.rounded-2xl.bg-white, div[role='dialog'].rounded-xl.bg-white, aside[role='dialog'], .lm-dialogo) {
-  --lc-pad: 1.25rem; position: relative; overflow-x: hidden; border: 1px solid rgba(102, 58, 243, 0.18);
+  --lc-pad: 1.25rem; overflow-x: hidden; border: 1px solid rgba(102, 58, 243, 0.18);
   box-shadow: 0 34px 80px -30px rgba(5, 6, 15, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.6) inset;
 }
 body.lm-moderna .lm-dialogo { position: fixed; }
@@ -226,3 +226,9 @@ body.lm-moderna [role='dialog'] button.bg-gradient-to-br:not(.from-rose-500):hov
   :is(.ui-moderna, body.lm-moderna :is([role='dialog'], .lm-dialogo)) .lm-kpi-claro, :is(.ui-moderna, body.lm-moderna :is([role='dialog'], .lm-dialogo)) .lm-kpi-claro:hover { transition: none; transform: none; }
 }
 .ui-moderna .lm-banda .text-amber-800 { color: #ffc46b; }
+
+/* Diálogos y paneles: posición relativa solo si no son fijos (el buscador Ctrl+K y los cajones laterales son fixed). */
+body.lm-moderna :is([role='dialog'] > div.rounded-2xl.bg-white, div[role='dialog'].rounded-xl.bg-white, aside[role='dialog']):not(.fixed):not(.absolute) { position: relative; }
+
+/* Tablas dentro de su recuadro: siempre a todo el ancho (sin hueco blanco a la derecha). */
+.ui-moderna .overflow-x-auto > table { width: 100%; }

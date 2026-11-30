@@ -144,3 +144,10 @@
   .ui-moderna .app-sidebar::after, .ui-moderna .cb-rail-marca, .lm-esqueleto, .lm-progreso > div, .lm-orbita, .lm-puntos span { animation: none !important; }
   .ui-moderna .cb-rail li button:hover:not(:disabled) { transform: none; }
 }
+
+/* Títulos sobre fondos oscuros: siempre claros (héroe de la portada, bandas y paneles noche). */
+.ui-moderna .brand-hero h1, .ui-moderna .brand-hero h2, .ui-moderna .lm-panel-oscuro h1, .ui-moderna .lm-panel-oscuro h2 { color: #fff; }
+
+/* Foco de teclado visible con el violeta de la marca; claro sobre la barra lateral y bandas oscuras. */
+.ui-moderna :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid #663af3; outline-offset: 2px; }
+.ui-moderna :is(.app-sidebar, .lm-banda, .brand-hero, .cb-panel-caja) :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: #c4b2ff; }
