@@ -318,6 +318,18 @@ export function aDeduciblesAuto(p: Obj) {
 }
 
 /**
+ * PUT planes/:cramo/:cplan/auto/cobertura-depende (macatvalores PLAN_COB_DEPENDE, ramo 18):
+ * { hijas: [{ ccobertura, ccoberdepe, psuma }] }. nest-api valida (mismo plan, un nivel, sin ciclos, psuma 0 a 100).
+ */
+export function aCobDepende(p: Obj) {
+  return {
+    hijas: lista(p.hijas)
+      .map((h) => limpio({ ccobertura: texto(h.ccobertura).toUpperCase() || undefined, ccoberdepe: texto(h.ccoberdepe).toUpperCase() || undefined, psuma: num(h.psuma) }))
+      .filter((h) => h.ccobertura !== undefined || h.ccoberdepe !== undefined || h.psuma !== undefined),
+  };
+}
+
+/**
  * PUT planes/:cramo/:cplan/mancomunado (macatvalores PLAN_MANCOMUNADO, cualquier ramo):
  * { productores: [{ cproductor, ppart }] }. nest-api valida (≥ 2, sin repetidos, existen, suma 100).
  */

@@ -20,6 +20,7 @@ import {
   aRevisarCasco,
   aTarifaDias,
   aDeduciblesAuto,
+  aCobDepende,
   aMancomunado,
   aTasaDiaria,
   aVersionCasco,
@@ -39,9 +40,18 @@ import type { ContextoCambio } from './respaldo/respaldo.types';
 type Obj = Record<string, unknown>;
 
 /** Parámetros de auto configurable por plan (rutas de nest-api planes/:cramo/:cplan/auto/<tipo>). */
-export type TipoAutoParametro = 'tasa-diaria' | 'deducibles';
-export const TIPOS_AUTO_PARAMETRO: TipoAutoParametro[] = ['tasa-diaria', 'deducibles'];
-const SECCION_AUTO: Record<TipoAutoParametro, SeccionRespaldo> = { 'tasa-diaria': 'TASA-DIARIA', deducibles: 'DEDUCIBLE-DESCUENTO' };
+export type TipoAutoParametro = 'tasa-diaria' | 'deducibles' | 'cobertura-depende';
+export const TIPOS_AUTO_PARAMETRO: TipoAutoParametro[] = ['tasa-diaria', 'deducibles', 'cobertura-depende'];
+const SECCION_AUTO: Record<TipoAutoParametro, SeccionRespaldo> = {
+  'tasa-diaria': 'TASA-DIARIA',
+  deducibles: 'DEDUCIBLE-DESCUENTO',
+  'cobertura-depende': 'COBERTURA-DEPENDE',
+};
+const CUERPO_AUTO: Record<TipoAutoParametro, (b: Obj) => Obj> = {
+  'tasa-diaria': aTasaDiaria,
+  deducibles: aDeduciblesAuto,
+  'cobertura-depende': aCobDepende,
+};
 
 const t = (v: unknown) => String(v ?? '').trim();
 const enc = (v: unknown) => encodeURIComponent(t(v));
@@ -419,7 +429,7 @@ export class ConfiguradorFase2Service {
   guardarAutoParametro(id: string, tipo: TipoAutoParametro, body: Obj, ctx?: ContextoCambio) {
     const p = this.plan(id);
     const ruta = `${p.ruta}/auto/${tipo}`;
-    return this.seccionPlan(p, SECCION_AUTO[tipo], ctx, 'PUT', ruta, tipo === 'tasa-diaria' ? aTasaDiaria(body) : aDeduciblesAuto(body), ruta);
+    return this.seccionPlan(p, SECCION_AUTO[tipo], ctx, 'PUT', ruta, CUERPO_AUTO[tipo](body), ruta);
   }
 
   /** bactivo 0 (no borra): el cálculo vuelve a su comportamiento de siempre para ese plan. */

@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import { Sis2000RespaldoService } from '../src/core/respaldo/sis2000-respaldo.service';
 import { Sis2000HistorialService } from '../src/core/respaldo/sis2000-historial.service';
 import { ConfiguradorFase2Service } from '../src/core/configurador-fase2.service';
-import { aDeduciblesAuto, aTasaDiaria } from '../src/partner-bridge/configurador-fase2.mapper';
+import { aCobDepende, aDeduciblesAuto, aTasaDiaria } from '../src/partner-bridge/configurador-fase2.mapper';
 import type { PartnerBridgeService } from '../src/partner-bridge/partner-bridge.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { MemoriaRespaldoRepo } from './respaldo-memoria';
@@ -27,6 +27,16 @@ describe('auto configurable: cuerpos hacia nest-api', () => {
       { coberturas: ['28'], aplica: 'PARCIAL', opciones: [{ pdeducible: 3, pdescuento: 25 }], obligatorio: true },
     );
     assert.deepEqual(aDeduciblesAuto({ coberturas: [], opciones: [] }), { coberturas: [], opciones: [], obligatorio: false });
+  });
+});
+
+describe('coberturas padre e hija: cuerpo hacia nest-api', () => {
+  it('hijas con códigos en mayúsculas, psuma numérico y filas vacías fuera', () => {
+    assert.deepEqual(
+      aCobDepende({ hijas: [{ ccobertura: ' 11', ccoberdepe: '10', psuma: '25.5' }, {}, { ccobertura: '12', ccoberdepe: '10', psuma: 100 }], x: 1 }),
+      { hijas: [{ ccobertura: '11', ccoberdepe: '10', psuma: 25.5 }, { ccobertura: '12', ccoberdepe: '10', psuma: 100 }] },
+    );
+    assert.deepEqual(aCobDepende({}), { hijas: [] });
   });
 });
 
