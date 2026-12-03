@@ -24,6 +24,8 @@ import { Label } from '@/components/ui/label';
 import { SectionPanel } from '@/components/ui/section-panel';
 import { cn } from '@/lib/utils';
 import { TablaEditable, type ColumnaEditable, type FilaTexto } from './TablaEditable';
+import { CoberturaPadreHijaAuto } from './CoberturaPadreHija';
+import { RAMO_COB_DEPENDE } from '@/lib/configurador-cob-depende';
 import { CampoMotivo, DialogoConfirmarEscritura, EstadoEscritura, useEscritura } from './EscrituraConfirmada';
 
 type Fila = Record<string, unknown>;
@@ -425,6 +427,15 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
               Agregar cobertura
             </Button>
           ))}
+
+        {familia === 'auto' && cramo === RAMO_COB_DEPENDE && (
+          <CoberturaPadreHijaAuto
+            planId={planId}
+            coberturas={[...enPlan].map((ccobertura) => ({ ccobertura, nombre: nombre(ccobertura) }))}
+            soloLectura={soloLectura}
+            onCambio={onCambio}
+          />
+        )}
 
         {baja && (
           <ConfirmarDialog

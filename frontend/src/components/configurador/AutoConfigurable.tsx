@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Gauge, Save } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, type TipoAutoParametroApi } from '@/lib/api';
 import {
   TEXTO_409_AUTO,
   coberturasUnicas,
@@ -35,11 +35,11 @@ import { CampoMotivo, DialogoConfirmarEscritura, EstadoEscritura, useEscritura }
 // «Deducibles». Se guardan en Sis2000 (macatvalores) y solo los usa el cálculo de auto cuando el plan tiene la fila
 // activa; sin ella el plan cotiza como siempre.
 
-type TipoParametro = 'tasa-diaria' | 'deducibles';
+type TipoParametro = TipoAutoParametroApi;
 type Cobertura = { ccobertura: string; nombre: string };
 
 /** Lee el parámetro del plan; `null` mientras carga. */
-function useParametroAuto(planId: string, tipo: TipoParametro) {
+export function useParametroAuto(planId: string, tipo: TipoParametro) {
   const [dato, setDato] = useState<ParametroAuto | null>(null);
   const [error, setError] = useState<ErrorEntendible | null>(null);
   const cargar = useCallback(() => {
@@ -59,7 +59,7 @@ function useParametroAuto(planId: string, tipo: TipoParametro) {
 }
 
 /** Avisos de estado: dominio sin crear (no se puede guardar), fila de otro ramo, JSON ilegible o fila inactiva. */
-function EstadoParametro({ dato, nombre }: { dato: ParametroAuto; nombre: string }) {
+export function EstadoParametro({ dato, nombre }: { dato: ParametroAuto; nombre: string }) {
   if (!dato.dominioCreado) {
     return (
       <Alert variant="warning">

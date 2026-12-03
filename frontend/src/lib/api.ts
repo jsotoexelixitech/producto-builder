@@ -132,6 +132,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 type CuerpoF2 = Record<string, unknown>;
 /** Respuesta de una escritura: datos de nest-api + `advertencias` (informativas) y `grabado: false` si pide confirmar. */
 export type RespuestaEscrituraF2 = Record<string, unknown> & { advertencias?: string[]; grabado?: boolean };
+/** Parámetros de auto en macatvalores: tasa diaria, descuento por deducible y coberturas padre e hija (ramo 18). */
+export type TipoAutoParametroApi = 'tasa-diaria' | 'deducibles' | 'cobertura-depende';
+
 const rutaPlanF2 = (planId: string) => `/core/sis2000/plans/${encodeURIComponent(planId)}`;
 const rutaRamoF2 = (cramo: number) => `/core/sis2000/ramos/${encodeURIComponent(String(cramo))}`;
 /** El tercer parámetro (tiempo máximo) es informativo: el builder ya espera a nest-api con su propio límite. */
@@ -684,12 +687,12 @@ export const api = {
   guardarSis2000TarifaDias: (planId: string, ccober: string, ctarifa: string, body: CuerpoF2) =>
     enviar('PUT', `${rutaPlanF2(planId)}/tarifa-dias/${encodeURIComponent(ccober.trim())}/${encodeURIComponent(ctarifa.trim())}`, body),
   /** Auto configurable (macatvalores): tipo «tasa-diaria» (PLAN_TASA_DIARIA) o «deducibles» (PLAN_DEDUCIBLE). */
-  leerSis2000AutoParametro: (planId: string, tipo: 'tasa-diaria' | 'deducibles') => request<unknown>(`${rutaPlanF2(planId)}/auto/${tipo}`),
+  leerSis2000AutoParametro: (planId: string, tipo: TipoAutoParametroApi) => request<unknown>(`${rutaPlanF2(planId)}/auto/${tipo}`),
   /** Upsert del plan; 409 si el DBA no creó el dominio o el cplan tiene fila de otro ramo. */
-  guardarSis2000AutoParametro: (planId: string, tipo: 'tasa-diaria' | 'deducibles', body: CuerpoF2) =>
+  guardarSis2000AutoParametro: (planId: string, tipo: TipoAutoParametroApi, body: CuerpoF2) =>
     enviar('PUT', `${rutaPlanF2(planId)}/auto/${tipo}`, body),
   /** bactivo 0 (no borra): el plan vuelve al cálculo de siempre. */
-  desactivarSis2000AutoParametro: (planId: string, tipo: 'tasa-diaria' | 'deducibles', motivoCambio?: string) =>
+  desactivarSis2000AutoParametro: (planId: string, tipo: TipoAutoParametroApi, motivoCambio?: string) =>
     enviar('DELETE', `${rutaPlanF2(planId)}/auto/${tipo}${motivoCambio ? `?motivo=${encodeURIComponent(motivoCambio)}` : ''}`),
   /** Productores mancomunados del plan (PLAN_MANCOMUNADO, cualquier ramo). PUT: 409 si el DBA no creó el dominio. */
   leerSis2000Mancomunado: (planId: string) => request<unknown>(`${rutaPlanF2(planId)}/mancomunado`),
