@@ -39,7 +39,7 @@ type TipoParametro = TipoAutoParametroApi;
 type Cobertura = { ccobertura: string; nombre: string };
 
 /** Lee el parámetro del plan; `null` mientras carga. */
-export function useParametroAuto(planId: string, tipo: TipoParametro) {
+function useParametroAuto(planId: string, tipo: TipoParametro) {
   const [dato, setDato] = useState<ParametroAuto | null>(null);
   const [error, setError] = useState<ErrorEntendible | null>(null);
   const cargar = useCallback(() => {
@@ -59,7 +59,7 @@ export function useParametroAuto(planId: string, tipo: TipoParametro) {
 }
 
 /** Avisos de estado: dominio sin crear (no se puede guardar), fila de otro ramo, JSON ilegible o fila inactiva. */
-export function EstadoParametro({ dato, nombre }: { dato: ParametroAuto; nombre: string }) {
+function EstadoParametro({ dato, nombre }: { dato: ParametroAuto; nombre: string }) {
   if (!dato.dominioCreado) {
     return (
       <Alert variant="warning">

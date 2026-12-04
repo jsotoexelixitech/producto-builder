@@ -48,6 +48,26 @@ export class Sis2000Fase2Controller {
     return this.fase2.guardarCondominio(cramo, tabla, cuerpo, contextoCambio(user, motivo));
   }
 
+  // ── Coberturas padre e hija con % de suma por ramo (separam EMI); antes de ramos/:cramo/:tipo ──
+
+  @Get('ramos/:cramo/cobertura-depende')
+  leerCobDepende(@Param('cramo') cramo: string) {
+    return this.fase2.leerCobDepende(cramo);
+  }
+
+  @Roles(UserRole.PRODUCT_MANAGER)
+  @Put('ramos/:cramo/cobertura-depende')
+  guardarCobDepende(@Param('cramo') cramo: string, @Body() body: Cuerpo, @CurrentUser() user: AuthUserPayload) {
+    const { cuerpo, motivo } = separarMotivo(body);
+    return this.fase2.guardarCobDepende(cramo, cuerpo, contextoCambio(user, motivo));
+  }
+
+  @Roles(UserRole.PRODUCT_MANAGER)
+  @Delete('ramos/:cramo/cobertura-depende')
+  desactivarCobDepende(@Param('cramo') cramo: string, @CurrentUser() user: AuthUserPayload, @Query('motivo') motivo?: string) {
+    return this.fase2.desactivarCobDepende(cramo, contextoCambio(user, motivo));
+  }
+
   @Get('ramos/:cramo/:tipo')
   listarDescRec(@Param('cramo') cramo: string, @Param('tipo') tipo: string) {
     return this.fase2.listarDescRec(cramo, tipoDescRec(tipo));

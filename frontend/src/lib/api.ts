@@ -132,8 +132,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 type CuerpoF2 = Record<string, unknown>;
 /** Respuesta de una escritura: datos de nest-api + `advertencias` (informativas) y `grabado: false` si pide confirmar. */
 export type RespuestaEscrituraF2 = Record<string, unknown> & { advertencias?: string[]; grabado?: boolean };
-/** Parámetros de auto en macatvalores: tasa diaria, descuento por deducible y coberturas padre e hija (ramo 18). */
-export type TipoAutoParametroApi = 'tasa-diaria' | 'deducibles' | 'cobertura-depende';
+/** Parámetros de auto en macatvalores: tasa diaria y descuento por deducible. */
+export type TipoAutoParametroApi = 'tasa-diaria' | 'deducibles';
 
 const rutaPlanF2 = (planId: string) => `/core/sis2000/plans/${encodeURIComponent(planId)}`;
 const rutaRamoF2 = (cramo: number) => `/core/sis2000/ramos/${encodeURIComponent(String(cramo))}`;
@@ -716,6 +716,11 @@ export const api = {
   /** bactivo 0 (no borra): el plan vuelve al cálculo de siempre. */
   desactivarSis2000AutoParametro: (planId: string, tipo: TipoAutoParametroApi, motivoCambio?: string) =>
     enviar('DELETE', `${rutaPlanF2(planId)}/auto/${tipo}${motivoCambio ? `?motivo=${encodeURIComponent(motivoCambio)}` : ''}`),
+  /** Coberturas padre e hija con % de suma POR RAMO (separam, grupo EMI): aplica a todos los planes del ramo. 409 si falta la fila EMI. */
+  leerSis2000CobDepende: (cramo: number) => request<unknown>(`${rutaRamoF2(cramo)}/cobertura-depende`),
+  guardarSis2000CobDepende: (cramo: number, body: CuerpoF2) => enviar('PUT', `${rutaRamoF2(cramo)}/cobertura-depende`, body),
+  desactivarSis2000CobDepende: (cramo: number, motivoCambio?: string) =>
+    enviar('DELETE', `${rutaRamoF2(cramo)}/cobertura-depende${motivoCambio ? `?motivo=${encodeURIComponent(motivoCambio)}` : ''}`),
   /** Productores mancomunados del plan (PLAN_MANCOMUNADO, cualquier ramo). PUT: 409 si el DBA no creó el dominio. */
   leerSis2000Mancomunado: (planId: string) => request<unknown>(`${rutaPlanF2(planId)}/mancomunado`),
   guardarSis2000Mancomunado: (planId: string, body: CuerpoF2) => enviar('PUT', `${rutaPlanF2(planId)}/mancomunado`, body),
