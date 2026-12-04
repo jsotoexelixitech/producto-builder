@@ -318,14 +318,14 @@ export function aDeduciblesAuto(p: Obj) {
 }
 
 /**
- * PUT planes/:cramo/:cplan/auto/cobertura-depende (macatvalores PLAN_COB_DEPENDE, ramo 18):
- * { hijas: [{ ccobertura, ccoberdepe, psuma }] }. nest-api valida (mismo plan, un nivel, sin ciclos, psuma 0 a 100).
+ * PUT ramos/:cramo/cobertura-depende (separam, grupo EMI): { hijas: [{ ccobertura, psuma }] }, máximo 4 (cvdefecto1..4 con
+ * pporce1..4). El padre es ccoberdepe y lo marca La Mundial. nest-api valida (existen en el ramo, sin repetidas, % 0 a 100).
  */
 export function aCobDepende(p: Obj) {
   return {
     hijas: lista(p.hijas)
-      .map((h) => limpio({ ccobertura: texto(h.ccobertura).toUpperCase() || undefined, ccoberdepe: texto(h.ccoberdepe).toUpperCase() || undefined, psuma: num(h.psuma) }))
-      .filter((h) => h.ccobertura !== undefined || h.ccoberdepe !== undefined || h.psuma !== undefined),
+      .map((h) => limpio({ ccobertura: texto(h.ccobertura).toUpperCase() || undefined, psuma: num(h.psuma) }))
+      .filter((h) => h.ccobertura !== undefined || h.psuma !== undefined),
   };
 }
 

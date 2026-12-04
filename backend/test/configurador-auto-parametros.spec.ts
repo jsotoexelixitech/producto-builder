@@ -30,11 +30,11 @@ describe('auto configurable: cuerpos hacia nest-api', () => {
   });
 });
 
-describe('coberturas padre e hija: cuerpo hacia nest-api', () => {
-  it('hijas con códigos en mayúsculas, psuma numérico y filas vacías fuera', () => {
+describe('coberturas padre e hija por ramo: cuerpo hacia nest-api', () => {
+  it('hijas con código en mayúsculas y psuma numérico; filas vacías fuera', () => {
     assert.deepEqual(
-      aCobDepende({ hijas: [{ ccobertura: ' 11', ccoberdepe: '10', psuma: '25.5' }, {}, { ccobertura: '12', ccoberdepe: '10', psuma: 100 }], x: 1 }),
-      { hijas: [{ ccobertura: '11', ccoberdepe: '10', psuma: 25.5 }, { ccobertura: '12', ccoberdepe: '10', psuma: 100 }] },
+      aCobDepende({ hijas: [{ ccobertura: ' 11', ccoberdepe: '10', psuma: '25.5' }, {}, { ccobertura: '12', psuma: 100 }], x: 1 }),
+      { hijas: [{ ccobertura: '11', psuma: 25.5 }, { ccobertura: '12', psuma: 100 }] },
     );
     assert.deepEqual(aCobDepende({}), { hijas: [] });
   });

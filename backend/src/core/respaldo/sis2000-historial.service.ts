@@ -84,7 +84,9 @@ export type SeccionRamoRespaldo =
   | 'CONDOMINIO-ANTIGUEDAD'
   | 'CONDOMINIO-REPARTO'
   | 'CONDOMINIO-RANGO'
-  | 'TASA-CASCO';
+  | 'TASA-CASCO'
+  // Coberturas padre e hija con % de suma por ramo (separam, grupo EMI)
+  | 'COBERTURA-DEPENDE';
 
 /** Claves de sección (tienen «:»): se respaldan, pero restaurarlas aún no está disponible. */
 export const esClaveSeccion = (clave: string) => clave.includes(':');

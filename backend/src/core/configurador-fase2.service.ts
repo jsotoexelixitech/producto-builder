@@ -40,18 +40,9 @@ import type { ContextoCambio } from './respaldo/respaldo.types';
 type Obj = Record<string, unknown>;
 
 /** Parámetros de auto configurable por plan (rutas de nest-api planes/:cramo/:cplan/auto/<tipo>). */
-export type TipoAutoParametro = 'tasa-diaria' | 'deducibles' | 'cobertura-depende';
-export const TIPOS_AUTO_PARAMETRO: TipoAutoParametro[] = ['tasa-diaria', 'deducibles', 'cobertura-depende'];
-const SECCION_AUTO: Record<TipoAutoParametro, SeccionRespaldo> = {
-  'tasa-diaria': 'TASA-DIARIA',
-  deducibles: 'DEDUCIBLE-DESCUENTO',
-  'cobertura-depende': 'COBERTURA-DEPENDE',
-};
-const CUERPO_AUTO: Record<TipoAutoParametro, (b: Obj) => Obj> = {
-  'tasa-diaria': aTasaDiaria,
-  deducibles: aDeduciblesAuto,
-  'cobertura-depende': aCobDepende,
-};
+export type TipoAutoParametro = 'tasa-diaria' | 'deducibles';
+export const TIPOS_AUTO_PARAMETRO: TipoAutoParametro[] = ['tasa-diaria', 'deducibles'];
+const SECCION_AUTO: Record<TipoAutoParametro, SeccionRespaldo> = { 'tasa-diaria': 'TASA-DIARIA', deducibles: 'DEDUCIBLE-DESCUENTO' };
 
 const t = (v: unknown) => String(v ?? '').trim();
 const enc = (v: unknown) => encodeURIComponent(t(v));
@@ -429,7 +420,7 @@ export class ConfiguradorFase2Service {
   guardarAutoParametro(id: string, tipo: TipoAutoParametro, body: Obj, ctx?: ContextoCambio) {
     const p = this.plan(id);
     const ruta = `${p.ruta}/auto/${tipo}`;
-    return this.seccionPlan(p, SECCION_AUTO[tipo], ctx, 'PUT', ruta, CUERPO_AUTO[tipo](body), ruta);
+    return this.seccionPlan(p, SECCION_AUTO[tipo], ctx, 'PUT', ruta, tipo === 'tasa-diaria' ? aTasaDiaria(body) : aDeduciblesAuto(body), ruta);
   }
 
   /** bactivo 0 (no borra): el cálculo vuelve a su comportamiento de siempre para ese plan. */
@@ -443,6 +434,33 @@ export class ConfiguradorFase2Service {
       leer: () => this.bridge.leerConfigurador(ruta),
       escribir: () => this.bridge.escribirConfigurador('DELETE', ruta),
       payload: { operacion: 'desactivar', tipo },
+    });
+  }
+
+  // ── Coberturas padre e hija con % de suma, POR RAMO (separam, grupo EMI): aplica a todos los planes del ramo ──
+
+  leerCobDepende(cramo: string) {
+    return this.leer(`ramos/${this.ramo(cramo)}/cobertura-depende`);
+  }
+
+  /** UPDATE de cvdefecto1..4 / pporce1..4 de la fila EMI del ramo. nest-api responde 409 si el ramo no tiene esa fila. */
+  guardarCobDepende(cramo: string, body: Obj, ctx?: ContextoCambio) {
+    const n = this.ramo(cramo);
+    const ruta = `ramos/${n}/cobertura-depende`;
+    return this.seccionRamo(n, 'COBERTURA-DEPENDE', ctx, 'PUT', ruta, aCobDepende(body), ruta);
+  }
+
+  /** Deja las hijas del ramo en blanco (no borra la fila de separam). */
+  desactivarCobDepende(cramo: string, ctx?: ContextoCambio) {
+    const n = this.ramo(cramo);
+    const ruta = `ramos/${n}/cobertura-depende`;
+    return this.escribir(ctx, {
+      entidad: 'PLAN',
+      clave: claveRespaldo.seccionRamo(n, 'COBERTURA-DEPENDE'),
+      tipo: 'ELIMINACION',
+      leer: () => this.bridge.leerConfigurador(ruta),
+      escribir: () => this.bridge.escribirConfigurador('DELETE', ruta),
+      payload: { operacion: 'quitar-hijas' },
     });
   }
 
