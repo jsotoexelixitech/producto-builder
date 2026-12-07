@@ -7,6 +7,8 @@ import {
   esUltimaObligatoria,
   formDeCoberturaPlan,
   normalizarCoberturaPlan,
+  SIN_TASA_NI_PRIMA,
+  sinTasaNiPrima,
   texto,
   validarCoberturaPersonas,
   validarCoberturaPlan,
@@ -488,6 +490,9 @@ function CamposPrecio({
         onChange={(e) => onChange({ ...form, [k]: e.target.value })}
       />
       {errores[k] && <p className="mt-0.5 text-[11px] text-red-700">{errores[k]}</p>}
+      {k === 'valor' && !errores[k] && sinTasaNiPrima(form) && (
+        <p role="note" className="mt-0.5 text-[11px] text-slate-500">{SIN_TASA_NI_PRIMA}</p>
+      )}
     </div>
   );
   return (
@@ -504,7 +509,7 @@ function CamposPrecio({
           <option value="tasa">Tasa %</option>
         </select>
       </div>
-      {campo('valor', form.modo === 'tasa' ? 'Tasa %' : 'Prima', form.modo === 'tasa' ? 'Porcentaje sobre la suma asegurada, de 0 a 100. Ejemplo: 2 = 2 % de la suma.\nEn Sis2000: maplantar.pprima' : 'Monto fijo de la prima, sin importar la suma asegurada. Ejemplo: 50.\nEn Sis2000: maplantar.mprima')}
+      {campo('valor', form.modo === 'tasa' ? 'Tasa %' : 'Prima', form.modo === 'tasa' ? 'Opcional. Porcentaje sobre la suma asegurada, de 0 a 100. Ejemplo: 2 = 2 % de la suma. Vacía o en 0 se graba 0: en RCV se usa la tasa de exceso del tipo y uso.\nEn Sis2000: maplantar.pprima' : 'Opcional. Monto fijo de la prima, sin importar la suma asegurada. Ejemplo: 50. Vacía o en 0 se graba 0: en patrimoniales la prima la fija Técnico o el cotizador al emitir.\nEn Sis2000: maplantar.mprima')}
     </div>
   );
 }

@@ -78,6 +78,7 @@ import {
 } from '@/components/sis2000/AsistentePasos';
 import { formatoMonto2 } from '@/lib/sis2000-tramos';
 import { normalizarRamo, type FamiliaRamo } from '@/lib/configurador';
+import { SIN_TASA_NI_PRIMA } from '@/lib/configurador-fase2';
 import {
   ETIQUETA_ESTADO,
   PASO_COMBO_DE_SECCION,
@@ -1683,13 +1684,15 @@ export function Sis2000ComboPage() {
             cc,
           );
         }
-        if (v.fila.modo === 'tasa' && !(tasa > 0)) {
-          falta('precios', `${n}: escribe la tasa en %, mayor a 0 (por ejemplo, 0.5). Si cobra un monto fijo, elige «Prima fija».`, `p-valor-${cc}`, cc);
+        // Tasa y prima son opcionales: vacías o en 0 se graba 0 (RCV usa la tasa del tipo y uso; en patrimoniales la
+        // prima la fija Técnico o el cotizador al emitir). Solo se rechazan negativos y tasas de más de 100 %.
+        if (v.fila.modo === 'tasa' && tasa < 0) {
+          falta('precios', `${n}: la tasa no puede ser negativa (déjala vacía o en 0 si no lleva tasa).`, `p-valor-${cc}`, cc);
         } else if (v.fila.modo === 'tasa' && tasa > 100) {
           falta('precios', `${n}: la tasa ${miles(tasa)} % es más de 100 %. Revisa el número o elige «Prima fija».`, `p-valor-${cc}`, cc);
         }
-        if (v.fila.modo === 'prima' && !(prima > 0)) {
-          falta('precios', `${n}: escribe la prima fija, mayor a 0 (por ejemplo, 25). Si cobra un % de la suma, elige «Tasa %».`, `p-valor-${cc}`, cc);
+        if (v.fila.modo === 'prima' && prima < 0) {
+          falta('precios', `${n}: la prima fija no puede ser negativa (déjala vacía o en 0 si no lleva prima).`, `p-valor-${cc}`, cc);
         }
       }
       const basica = incluidas.find((v) => v.cobertura.ccobertura === '1');
@@ -3292,7 +3295,7 @@ export function Sis2000ComboPage() {
                             aria-label={f.modo === 'tasa' ? `Tasa % de ${nombreCob(v)}` : `Prima fija de ${nombreCob(v)}`}
                             value={f.modo === 'tasa' ? f.pprima : f.mprima}
                             onChange={(e) => cambiarFila(cc, f.modo === 'tasa' ? { pprima: e.target.value } : { mprima: e.target.value })}
-                            className={cn('pr-10', marcarError(!((f.modo === 'tasa' ? numero(f.pprima) : numero(f.mprima)) > 0)))}
+                            className={cn('pr-10', marcarError(f.modo === 'tasa' ? numero(f.pprima) < 0 || numero(f.pprima) > 100 : numero(f.mprima) < 0))}
                           />
                           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
                             {f.modo === 'tasa' ? '%' : cmoneda}
@@ -3302,8 +3305,12 @@ export function Sis2000ComboPage() {
                           {f.modo === 'tasa'
                             ? numero(f.pprima) > 0 && numero(f.msumamax) > 0
                               ? `Con la suma máxima: ${cmoneda} ${formatoMonto2(primaReferencia(v))}.`
-                              : 'Ejemplo: 0.5 = 0,5 % de la suma asegurada.'
-                            : 'Lo mismo para cualquier suma asegurada.'}
+                              : numero(f.pprima) === 0
+                                ? SIN_TASA_NI_PRIMA
+                                : 'Ejemplo: 0.5 = 0,5 % de la suma asegurada.'
+                            : numero(f.mprima) === 0
+                              ? SIN_TASA_NI_PRIMA
+                              : 'Lo mismo para cualquier suma asegurada.'}
                         </p>
                       </div>
                     </div>
