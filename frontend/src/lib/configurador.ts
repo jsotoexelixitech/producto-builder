@@ -80,7 +80,6 @@ const SECCION_INFO_BASE: Record<string, { titulo: string; resumen: string; tabla
   proveedores: { titulo: 'Proveedores', resumen: 'Proveedores de servicio del plan (grúa, clínicas, asistencia…)', tabla: 'maplprov_per' },
   'descuentos-recargos': { titulo: 'Descuentos y recargos', resumen: 'Descuento por dispositivos de seguridad y recargo por sustancias peligrosas (por ramo)', tabla: 'madisseg / masustac' },
   condominio: { titulo: 'Condominio', resumen: 'Tasas por antigüedad del inmueble, reparto de la prima y rango de tasa del ramo', tabla: 'MATARIFA_ANTIGUEDAD_NEXUS / MATARIFA_REPARTO_NEXUS / MATARIFA_RANGO_NEXUS' },
-  'tipos-vehiculo': { titulo: 'Tipos de vehículo del plan', resumen: 'Para qué tipos de vehículo se ofrece el plan (aplica cuando el plan tiene tipo 99)', tabla: 'macatvalores PLANTIPOVEH' },
   'combo-precios': { titulo: 'Tarifas y tasas', resumen: 'Suma asegurada y cómo se cobra cada cobertura', tabla: 'maplantar / matarifa' },
   'combo-revisar': { titulo: 'Revisar y confirmar', resumen: 'Qué se va a guardar en Sis2000', tabla: '' },
   revision: { titulo: 'Revisión', resumen: '¿El plan se puede emitir? Revisa lo que falta, sin cambiar nada', tabla: '' },
@@ -161,7 +160,6 @@ const AYUDAS_SECCION: Record<string, { ayuda: string; ejemplo?: string; afectaRa
     afectaRamo: true,
   },
   condominio: { ayuda: 'Tasas según la antigüedad del inmueble y cómo se reparte la prima entre las partes del condominio.', ejemplo: 'Edificio de más de 20 años: tasa más alta.' },
-  'tipos-vehiculo': { ayuda: 'Los tipos de vehículo para los que se ofrece el plan. Solo aplica cuando el plan tiene tipo 99.', ejemplo: 'Automóvil y camioneta sí; moto no.' },
   'combo-precios': { ayuda: 'Para cada cobertura del plan, la suma asegurada y cómo se calcula la prima.', ejemplo: 'Casco: suma 20.000 y tasa de 3 % = 600.' },
   'combo-revisar': { ayuda: 'Último paso antes de guardar: muestra todo lo que se va a crear en Sis2000.', ejemplo: 'Si falta la vigencia, aparece aquí con un enlace para corregirla.' },
   revision: { ayuda: 'Revisa sin cambiar nada si el plan tiene lo necesario para emitirse y te lleva a corregir lo que falta.', ejemplo: 'En rojo: sin comisión cargada.' },
@@ -294,8 +292,8 @@ const GUIA_PASO: Record<string, GuiaPaso> = {
     terminos: ['tasa', 'prima'],
   },
   'tipos-vehiculo': {
-    como: ['Marca los tipos de vehículo para los que se ofrece el plan.', 'Guarda.', 'Recuerda que aplica cuando el plan tiene tipo 99.'],
-    siVacio: 'Sin tipos marcados, el plan no se ofrece para ningún vehículo.',
+    como: ['Elige a quién se ofrece el plan: a los tipos que marques, a todos salvo motocicleta o a un solo tipo.', 'Si eliges «los tipos que marque», marca los tipos de vehículo del ramo.', 'Revisa lo que se agrega y lo que se quita, y guarda.'],
+    siVacio: 'Si el plan es «varios tipos» y no tiene tipos marcados, no aparece en Nexus para ningún vehículo.',
   },
   'combo-precios': {
     como: ['Escribe la suma asegurada de cada cobertura.', 'Elige cómo se cobra: por tasa o por prima fija.', 'Si el plan tiene deducibles, indica su valor.'],
