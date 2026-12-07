@@ -628,6 +628,22 @@ export const api = {
       `/core/sis2000/auto/${encodeURIComponent(String(cramo))}/tipos-uso/${encodeURIComponent(ctipo)}/${encodeURIComponent(ccategotr)}`,
       { method: 'PUT', body: JSON.stringify(body) },
     ),
+  /** Tarifas de exceso de Auto/Casco por clase y grupo (PRTARIFA_EXCESO), activas e inactivas. */
+  listarSis2000TarifasExceso: () => request<Record<string, unknown>[]>('/core/sis2000/auto/tarifas-exceso'),
+  /** Código opcional: vacío = el siguiente. */
+  crearSis2000TarifaExceso: (body: Record<string, unknown>) =>
+    request<Record<string, unknown>>('/core/sis2000/auto/tarifas-exceso', { method: 'POST', body: JSON.stringify(body) }),
+  editarSis2000TarifaExceso: (codigo: number, body: Record<string, unknown>) =>
+    request<Record<string, unknown>>(`/core/sis2000/auto/tarifas-exceso/${encodeURIComponent(String(codigo))}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  /** Activa o desactiva (BACTIVO); nunca borra. */
+  estadoSis2000TarifaExceso: (codigo: number, activo: boolean) =>
+    request<Record<string, unknown>>(`/core/sis2000/auto/tarifas-exceso/${encodeURIComponent(String(codigo))}/estado`, {
+      method: 'PATCH',
+      body: JSON.stringify({ activo }),
+    }),
   listarSis2000TasasAntiguedad: (planId: string) =>
     request<Record<string, unknown>[]>(`/core/sis2000/plans/${encodeURIComponent(planId)}/tasas-antiguedad`),
   /** tramos [] inactiva todos; si la cobertura no es de casco responde grabado false y pide confirmar. */

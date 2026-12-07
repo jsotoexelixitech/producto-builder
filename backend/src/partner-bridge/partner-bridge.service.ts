@@ -16,6 +16,7 @@ import {
   aEditarDetalleTarifa,
   aTasasAntiguedad,
   aTipoUso,
+  aTarifaExceso,
   aCotizarCobroDias,
   aCrearCobertura,
   aCrearDetalleTarifa,
@@ -816,6 +817,44 @@ export class PartnerBridgeService {
       aTipoUso(payload),
     );
     return this.conAdvertencias(body);
+  }
+
+  /** Tarifas de exceso de Auto/Casco (PRTARIFA_EXCESO), activas e inactivas. */
+  async listarSis2000TarifasExceso(): Promise<Record<string, unknown>[]> {
+    return this.unwrapDataArray(
+      await this.requestPropio<NestEnvelope<unknown[]>>('GET', '/api/v1/configurador/tarifas-exceso'),
+    );
+  }
+
+  async crearSis2000TarifaExceso(payload: Record<string, unknown>) {
+    const body = await this.requestPropio<NestEnvelope<Record<string, unknown>>>(
+      'POST',
+      '/api/v1/configurador/tarifas-exceso',
+      aTarifaExceso(payload, true),
+    );
+    if (!body.data) throw new BadGatewayException('nest-api no devolvió la tarifa de exceso creada.');
+    return body.data;
+  }
+
+  async editarSis2000TarifaExceso(codigo: number, payload: Record<string, unknown>) {
+    const body = await this.requestPropio<NestEnvelope<Record<string, unknown>>>(
+      'PUT',
+      `/api/v1/configurador/tarifas-exceso/${codigo}`,
+      aTarifaExceso(payload, false),
+    );
+    if (!body.data) throw new BadGatewayException('nest-api no devolvió la tarifa de exceso editada.');
+    return body.data;
+  }
+
+  /** Activa o desactiva (BACTIVO); nunca borra. */
+  async estadoSis2000TarifaExceso(codigo: number, activo: boolean) {
+    const body = await this.requestPropio<NestEnvelope<Record<string, unknown>>>(
+      'PATCH',
+      `/api/v1/configurador/tarifas-exceso/${codigo}/estado`,
+      { activo },
+    );
+    if (!body.data) throw new BadGatewayException('nest-api no devolvió la tarifa de exceso.');
+    return body.data;
   }
 
   async listarSis2000TasasAntiguedad(cramo: number, cplan: string): Promise<Record<string, unknown>[]> {

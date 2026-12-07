@@ -6,7 +6,7 @@ import {
 } from '../src/lib/configurador-combo.ts';
 import { SECCION_INFO, infoSeccion } from '../src/lib/configurador.ts';
 
-const AUTO = ['producto', 'plan', 'coberturas', 'tarifas', 'deducibles', 'frecuencias', 'quien-vende', 'comisiones', 'tipos-uso', 'tasas-antiguedad', 'tasa-casco', 'tarifa-dias', 'descuentos-recargos', 'proveedores', 'revision'];
+const AUTO = ['producto', 'plan', 'coberturas', 'tarifas', 'deducibles', 'frecuencias', 'quien-vende', 'comisiones', 'tipos-uso', 'tarifas-exceso', 'tasas-antiguedad', 'tasa-casco', 'tarifa-dias', 'descuentos-recargos', 'proveedores', 'revision'];
 const PERSONAS = ['producto', 'plan', 'coberturas', 'deducibles', 'frecuencias', 'canales', 'comisiones', 'edades-parentesco', 'tablas-edad', 'proveedores', 'revision'];
 const PATRIMONIAL = ['producto', 'plan', 'coberturas', 'tarifas', 'deducibles', 'frecuencias', 'quien-vende', 'comisiones', 'proveedores', 'condominio', 'revision'];
 const FIANZAS = ['producto', 'plan', 'coberturas', 'revision'];
@@ -17,7 +17,7 @@ describe('grupos de completar por familia', () => {
     const g = gruposCompletar('auto', AUTO);
     assert.deepEqual(ids(g), ['tarifa', 'deducibles', 'pagos', 'vende', 'proveedores', 'revision']);
     assert.equal(g[0].titulo, 'Vehículo y tarifa');
-    assert.deepEqual(g[0].secciones, ['tipos-uso', 'tasas-antiguedad', 'tasa-casco', 'tarifa-dias', 'descuentos-recargos']);
+    assert.deepEqual(g[0].secciones, ['tipos-uso', 'tarifas-exceso', 'tasas-antiguedad', 'tasa-casco', 'tarifa-dias', 'descuentos-recargos']);
     assert.equal(g[3].titulo, 'Quién lo vende y comisiones');
   });
   it('no repite lo que el combo ya hace (producto, plan, coberturas, tarifas)', () => {
@@ -93,7 +93,7 @@ describe('estado de cada paso', () => {
 
 describe('ayudas de las secciones', () => {
   it('las del ramo completo se marcan y traen ejemplo', () => {
-    for (const s of ['tipos-uso', 'tasa-casco', 'descuentos-recargos']) assert.equal(infoSeccion(s).afectaRamo, true);
+    for (const s of ['tipos-uso', 'tarifas-exceso', 'tasa-casco', 'descuentos-recargos']) assert.equal(infoSeccion(s).afectaRamo, true);
     assert.notEqual(infoSeccion('deducibles').afectaRamo, true);
     assert.match(infoSeccion('tarifa-dias').ejemplo ?? '', /432/);
     assert.match(infoSeccion('tarifa-dias').ejemplo ?? '', /237,60/);

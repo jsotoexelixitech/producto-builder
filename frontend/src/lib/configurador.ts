@@ -56,6 +56,7 @@ const SECCION_INFO_BASE: Record<string, { titulo: string; resumen: string; tabla
   canales: { titulo: 'Quién lo vende', resumen: 'Productores y canales que pueden emitir el plan', tabla: 'mausuplan' },
   comisiones: { titulo: 'Comisiones', resumen: '% de la prima para el productor; sin comisión cargada queda en 0 %', tabla: 'maarancel' },
   'tipos-uso': { titulo: 'Tipo y uso del vehículo', resumen: 'Prima base de RCV y sumas por tipo y uso; afecta a todos los planes del ramo', tabla: 'macattip' },
+  'tarifas-exceso': { titulo: 'Tarifas de exceso', resumen: 'Tasa de exceso de Auto/Casco por clase y grupo; tabla general, no es la de RCV por tipo y uso', tabla: 'PRTARIFA_EXCESO' },
   'tasas-antiguedad': { titulo: 'Tasa por antigüedad', resumen: 'Tasa de casco según los años del vehículo; fuera de tramo no cotiza', tabla: 'maplantar_ano' },
   producto: { titulo: 'Producto', resumen: 'Producto al que pertenece el plan y qué tipo de intermediario lo usa', tabla: 'maproductos' },
   'quien-vende': { titulo: 'Quién lo vende', resumen: 'Productores, canales y gestores incluidos o excluidos del plan', tabla: 'mausuplan' },
@@ -114,6 +115,12 @@ const AYUDAS_SECCION: Record<string, { ayuda: string; ejemplo?: string; afectaRa
   'tipos-uso': {
     ayuda: 'Prima base y sumas según el tipo de vehículo y su uso. Vale para todos los planes del ramo, no solo para este.',
     ejemplo: 'Automóvil particular: prima base de RCV de 85.',
+    afectaRamo: true,
+  },
+  'tarifas-exceso': {
+    ayuda:
+      'Tasa del exceso de límite de Auto/Casco según la clase y el grupo del vehículo. Es una tabla general de Sis2000: vale para todos los planes, no solo para este. No es la tasa de exceso de RCV, que va por tipo y uso.',
+    ejemplo: 'Clase PARTICULAR, grupo 1: tasa 1,25 %; con una suma de exceso de 10.000 la prima es 125.',
     afectaRamo: true,
   },
   'tasas-antiguedad': {

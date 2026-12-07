@@ -220,6 +220,20 @@ const CAMPOS_TIPO_USO = [
   'qmaxton',
 ] as const;
 
+/**
+ * POST/PUT tarifas-exceso (PRTARIFA_EXCESO). Solo los campos enviados; xgrupo '' se envía (vacía el grupo). El código
+ * solo va en el alta y es opcional (vacío = nest-api asigna el siguiente).
+ */
+export function aTarifaExceso(p: Obj, alta: boolean) {
+  const out: Obj = {};
+  if (alta && num(p.ctarifa_exceso) !== undefined) out.ctarifa_exceso = num(p.ctarifa_exceso);
+  if (p.xclase !== undefined) out.xclase = texto(p.xclase);
+  if (p.xgrupo !== undefined) out.xgrupo = texto(p.xgrupo);
+  if (num(p.ptasa_exceso) !== undefined) out.ptasa_exceso = num(p.ptasa_exceso);
+  if (num(p.mgrua) !== undefined) out.mgrua = num(p.mgrua);
+  return out;
+}
+
 /** PUT auto/:cramo/tipos-uso/:ctipo/:ccategotr; `confirmar` solo si el usuario aceptó las advertencias. */
 export function aTipoUso(p: Obj) {
   return limpio({

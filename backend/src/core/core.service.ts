@@ -684,6 +684,35 @@ export class CoreService implements OnModuleInit {
     return this.historial.guardarTipoUso(this.ramoValido(cramo), ctipo, ccategotr, body, ctx);
   }
 
+  async listarSis2000TarifasExceso() {
+    this.assertPartnerConfigured();
+    return this.partnerBridge.listarSis2000TarifasExceso();
+  }
+
+  async crearSis2000TarifaExceso(body: Record<string, unknown>) {
+    this.assertPartnerConfigured();
+    return this.partnerBridge.crearSis2000TarifaExceso(body);
+  }
+
+  async editarSis2000TarifaExceso(codigo: string, body: Record<string, unknown>) {
+    this.assertPartnerConfigured();
+    return this.partnerBridge.editarSis2000TarifaExceso(this.codigoTarifaExceso(codigo), body);
+  }
+
+  async estadoSis2000TarifaExceso(codigo: string, activo: unknown) {
+    this.assertPartnerConfigured();
+    if (typeof activo !== 'boolean') throw new BadRequestException('activo debe ser true o false.');
+    return this.partnerBridge.estadoSis2000TarifaExceso(this.codigoTarifaExceso(codigo), activo);
+  }
+
+  private codigoTarifaExceso(codigo: string): number {
+    const n = Number(codigo);
+    if (!/^d{1,10}$/.test(String(codigo).trim()) || !(n >= 1 && n <= 2147483647)) {
+      throw new BadRequestException('El código de la tarifa de exceso no es válido.');
+    }
+    return n;
+  }
+
   async listarSis2000TasasAntiguedad(id: string) {
     this.assertPartnerConfigured();
     const { cramo, cplan } = partirPlanId(id);

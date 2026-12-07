@@ -171,3 +171,15 @@ describe('aProveedorCatalogo (alta en maclient_prov)', () => {
     );
   });
 });
+
+describe('aTarifaExceso (PRTARIFA_EXCESO)', () => {
+  it('alta: código opcional, recorta textos y convierte números; edición: nunca envía el código y permite vaciar el grupo', async () => {
+    const { aTarifaExceso } = await import('../src/partner-bridge/configurador.mapper');
+    assert.deepEqual(
+      aTarifaExceso({ ctarifa_exceso: '', xclase: ' PARTICULAR ', xgrupo: ' G1 ', ptasa_exceso: '1.25', mgrua: 0, motivoCambio: 'x' }, true),
+      { xclase: 'PARTICULAR', xgrupo: 'G1', ptasa_exceso: 1.25, mgrua: 0 },
+    );
+    assert.deepEqual(aTarifaExceso({ ctarifa_exceso: '12', xclase: 'A', ptasa_exceso: 2 }, true), { ctarifa_exceso: 12, xclase: 'A', ptasa_exceso: 2 });
+    assert.deepEqual(aTarifaExceso({ ctarifa_exceso: 99, xgrupo: '', mgrua: '5' }, false), { xgrupo: '', mgrua: 5 });
+  });
+});
