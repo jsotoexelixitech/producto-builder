@@ -83,6 +83,35 @@ export class Sis2000NestController {
     return this.coreService.guardarSis2000TipoUso(cramo, ctipo, ccategotr, cuerpo, contextoCambio(user, motivo));
   }
 
+  // ── Auto: tarifas de exceso por clase y grupo (PRTARIFA_EXCESO) ──────────
+
+  @Get('auto/tarifas-exceso')
+  listarTarifasExceso() {
+    return this.coreService.listarSis2000TarifasExceso();
+  }
+
+  /** Alta; el código es opcional (vacío = siguiente). En nest-api requiere CONFIGURADOR_EXCESO_ESCRITURA=1. */
+  @Roles(UserRole.PRODUCT_MANAGER)
+  @Post('auto/tarifas-exceso')
+  crearTarifaExceso(@Body() body: Cuerpo) {
+    const { cuerpo } = separarMotivo(body);
+    return this.coreService.crearSis2000TarifaExceso(cuerpo);
+  }
+
+  @Roles(UserRole.PRODUCT_MANAGER)
+  @Put('auto/tarifas-exceso/:codigo')
+  editarTarifaExceso(@Param('codigo') codigo: string, @Body() body: Cuerpo) {
+    const { cuerpo } = separarMotivo(body);
+    return this.coreService.editarSis2000TarifaExceso(codigo, cuerpo);
+  }
+
+  /** Activa o desactiva (BACTIVO). Sin DELETE. */
+  @Roles(UserRole.PRODUCT_MANAGER)
+  @Patch('auto/tarifas-exceso/:codigo/estado')
+  estadoTarifaExceso(@Param('codigo') codigo: string, @Body() body: Cuerpo) {
+    return this.coreService.estadoSis2000TarifaExceso(codigo, body?.activo);
+  }
+
   /** Alta de producto en un ramo (sp_CrearProducto); bandera SIS2000_PRODUCTO_ESCRITURA. */
   @Roles(UserRole.PRODUCT_MANAGER)
   @Post('productos')
