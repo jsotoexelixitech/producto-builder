@@ -27,8 +27,8 @@ export type EstadoGrupo = 'bloqueado' | 'hecho' | 'falta' | 'revisar' | 'visitad
 const MIEMBROS: Array<{ id: string; resumen: string; secciones: string[] }> = [
   {
     id: 'tarifa',
-    resumen: 'Lo propio de la tarifa del ramo: tipo y uso, tasas, tarifa por días, edades y tablas',
-    secciones: ['tipos-uso', 'tarifas-exceso', 'tasas-antiguedad', 'tasa-casco', 'tarifa-dias', 'descuentos-recargos', 'edades-parentesco', 'tablas-edad', 'condominio'],
+    resumen: 'Lo propio de la tarifa del ramo: tipos de vehículo, tipo y uso, tasas, tarifa por días, edades y tablas',
+    secciones: ['tipos-vehiculo', 'tipos-uso', 'tarifas-exceso', 'tasas-antiguedad', 'tasa-casco', 'tarifa-dias', 'descuentos-recargos', 'edades-parentesco', 'tablas-edad', 'condominio'],
   },
   { id: 'deducibles', resumen: 'Lo que asume el asegurado en cada siniestro y su descuento', secciones: ['deducibles'] },
   { id: 'pagos', resumen: 'Cómo puede pagar el cliente: contado o en cuotas', secciones: ['frecuencias'] },
