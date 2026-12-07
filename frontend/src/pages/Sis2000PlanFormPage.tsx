@@ -34,9 +34,12 @@ import { claveHistorial } from '@/lib/sis2000-historial';
 import { parentescoParaCotizar } from '@/lib/configurador';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
+import { BandaPagina } from '@/components/ayudas/BandaPagina';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { InfoTip } from '@/components/ui/info-tip';
+import { validarJsonObjeto } from '@/lib/validar-json';
+import { useAvisoSinGuardar, useCambiosSinGuardar } from '@/components/ui/aviso-sin-guardar';
 import {
   Select,
   SelectContent,
@@ -76,6 +79,9 @@ export function Sis2000PlanFormPage() {
   const [loadingFrec, setLoadingFrec] = useState(false);
   const [loadingInit, setLoadingInit] = useState(!isEdit);
   const [saving, setSaving] = useState(false);
+  const [errorCampoJson, setErrorCampoJson] = useState<string | null>(null);
+  const cambios = useCambiosSinGuardar(jsonText, !loadingInit);
+  const { dialogo: dialogoSalida, permitirSalida } = useAvisoSinGuardar(cambios.sucio);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [monedas, setMonedas] = useState<Array<Record<string, unknown>>>([]);
@@ -237,6 +243,19 @@ export function Sis2000PlanFormPage() {
     }
   }
 
+  /** Al salir del JSON: sintaxis y las mismas reglas del plan que al guardar. */
+  function validarJsonAlSalir() {
+    const sintaxis = validarJsonObjeto(jsonText);
+    if (sintaxis) return setErrorCampoJson(sintaxis);
+    try {
+      const payload = normalizePlanPayloadForApi(JSON.parse(jsonText) as Record<string, unknown>, isEdit ? 'update' : 'create');
+      const errores = validatePlanPayload(payload);
+      setErrorCampoJson(errores.length ? errores.join(' ') : null);
+    } catch (e) {
+      setErrorCampoJson(e instanceof Error ? e.message : 'No se pudo revisar el plan.');
+    }
+  }
+
   async function save() {
     setSaving(true);
     setError(null);
@@ -264,6 +283,7 @@ export function Sis2000PlanFormPage() {
       }
       setMotivo('');
       setVersion((v) => v + 1);
+      cambios.marcarGuardado();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error al guardar plan');
     } finally {
@@ -331,6 +351,7 @@ export function Sis2000PlanFormPage() {
 
   return (
     <AppShell title={isEdit ? 'Editar plan Sis2000' : 'Nuevo plan Sis2000'}>
+      {dialogoSalida}
       <Link
         to="/sis2000/plans"
         className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
@@ -339,9 +360,11 @@ export function Sis2000PlanFormPage() {
         Planes maestro
       </Link>
 
-      <h1 className="mb-1 text-lg font-bold">
-        {isEdit ? `Editar plan ${id} (modo avanzado, JSON)` : 'Crear plan maestro (modo avanzado, JSON)'}
-      </h1>
+      <BandaPagina className="mb-4">
+        <h1 className="text-lg font-bold">
+          {isEdit ? `Editar plan ${id} (modo avanzado, JSON)` : 'Crear plan maestro (modo avanzado, JSON)'}
+        </h1>
+      </BandaPagina>
       <Alert variant="info" className="mb-3">
         {isEdit && id ? (
           <>
@@ -473,9 +496,19 @@ export function Sis2000PlanFormPage() {
         <textarea
           className="mb-4 min-h-[420px] w-full rounded-lg border border-border bg-background p-3 font-mono text-xs"
           value={jsonText}
-          onChange={(e) => setJsonText(e.target.value)}
+          onChange={(e) => {
+            setJsonText(e.target.value);
+            if (errorCampoJson) setErrorCampoJson(null);
+          }}
+          onBlur={validarJsonAlSalir}
+          aria-invalid={errorCampoJson ? true : undefined}
           spellCheck={false}
         />
+      )}
+      {errorCampoJson && (
+        <p role="alert" className="-mt-3 mb-4 text-xs font-semibold text-rose-600">
+          {errorCampoJson}
+        </p>
       )}
 
       <div className="mb-3 max-w-xl">
@@ -484,7 +517,7 @@ export function Sis2000PlanFormPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={save} disabled={saving || loadingInit}>
+        <Button type="button" onClick={() => void permitirSalida(save)} disabled={saving || loadingInit}>
           <Save className="h-4 w-4" />
           {saving ? 'Guardando…' : isEdit ? 'Actualizar plan' : 'Crear plan'}
         </Button>
@@ -541,7 +574,10 @@ export function Sis2000PlanFormPage() {
             entidad="PLAN"
             clave={claveHistorial.plan(planId.split('-')[0], planId.split('-').slice(1).join('-'))}
             recargar={version}
-            onRestaurado={() => setRecargarDatos((n) => n + 1)}
+            onRestaurado={() => {
+              cambios.adoptarProximoCambio();
+              setRecargarDatos((n) => n + 1);
+            }}
           />
           <HistorialPanel
             titulo="Historial de proveedores"

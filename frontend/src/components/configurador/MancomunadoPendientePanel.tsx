@@ -142,7 +142,7 @@ export function MancomunadoPendientePanel({ value, onChange, planIdEdicion, onOr
           />
           {listaFallo && <p className="text-[11px] text-amber-700">No se pudo cargar la lista de productores; inténtalo de nuevo en un momento.</p>}
           <div className="overflow-x-auto">
-            <table className="min-w-[420px] text-left text-sm">
+            <table className="w-full min-w-[420px] text-left text-sm">
               <thead className="text-slate-500">
                 <tr>
                   <th className="py-1 pr-3 font-medium">Productor</th>

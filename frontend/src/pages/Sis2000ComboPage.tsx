@@ -17,6 +17,9 @@ import {
   Send,
   Shield,
   Users,
+  Building2,
+  Car,
+  Check,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { agruparProductosSis2000, type Sis2000Product } from '@/lib/sis2000-catalog';
@@ -92,6 +95,16 @@ import {
   type ParentescoDelPlan,
 } from '@/lib/configurador-combo';
 import { CompletarPlan, usePlanCompletar } from '@/components/configurador/CompletarPlan';
+import { PasoAnimado } from '@/components/ayudas/PasoAnimado';
+import { ListaAnimada } from '@/components/ayudas/ListaAnimada';
+import { useAvisoComplementario } from '@/lib/ayudas/avisos';
+import { PanelAyudas } from '@/components/ayudas/PanelAyudas';
+import { RailPasos } from '@/components/ayudas/RailPasos';
+import { TextoPlegable } from '@/components/ayudas/TextoPlegable';
+import { conCoberturas, construirChecklist } from '@/lib/ayudas/checklist';
+import { useAyudas } from '@/components/ayudas/AyudasProvider';
+import { comandosDeRamos } from '@/lib/ayudas/busqueda';
+import { useRegistrarComandos } from '@/lib/ayudas/usar-comandos';
 import { entenderError, miles, mensajeDeError, type ErrorEntendible } from '@/lib/errores';
 import { AlertaError, irACampo } from '@/components/ui/errores';
 import { MancomunadoPendientePanel } from '@/components/configurador/MancomunadoPendientePanel';
@@ -120,6 +133,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { CargandoModerna } from '@/components/ayudas/CargandoModerna';
+import { BandaPagina } from '@/components/ayudas/BandaPagina';
 
 /** Peticiones de tarifas en vuelo a la vez (una por cobertura del ramo). */
 const TARIFAS_EN_PARALELO = 5;
@@ -856,6 +871,12 @@ export function Sis2000ComboPage() {
   const [cotizando, setCotizando] = useState(false);
   const [errorCotizar, setErrorCotizar] = useState<ErrorEntendible | string | null>(null);
   const [cotizacion, setCotizacion] = useState<Sis2000NestRow[] | null>(null);
+  const { activas: ayudasActivas } = useAyudas();
+  // Vista con ayudas: los mismos avisos de pantalla, repetidos como aviso complementario (no los reemplaza).
+  useAvisoComplementario(planGuardado ? `Plan ${planGuardado.cplan} guardado en Sis2000.` : null, 'exito');
+  useAvisoComplementario(errorCrear?.mensaje, 'error');
+  useAvisoComplementario(avisoProducto, 'exito');
+  useAvisoComplementario(avisoCobertura, 'exito');
 
   async function cargarProductos() {
     setCargandoProductos(true);
@@ -2353,7 +2374,7 @@ export function Sis2000ComboPage() {
   // ──────────────────────────────── Render ────────────────────────────────
 
   const encabezado = (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <BandaPagina className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <Link
           to={modoEdicion ? '/sis2000/plans' : '/sis2000'}
@@ -2366,6 +2387,14 @@ export function Sis2000ComboPage() {
           <Boxes className="h-5 w-5 text-primary" />
           {modoEdicion ? `Editar plan «${texto(planOriginal?.plan.xplan) || cplan || editId}»` : 'Combos de coberturas'}
         </h1>
+        <TextoPlegable
+          activo={ayudasActivas}
+          corto={
+            modoEdicion
+              ? 'Cambia los datos del plan, sus montos o sus coberturas.'
+              : 'Arma un plan nuevo en Sis2000 con las coberturas de un ramo. Nada se guarda hasta que lo confirmes.'
+          }
+        >
         <p className="max-w-3xl text-sm text-muted-foreground">
           {modoEdicion
             ? 'Cambia los datos del plan, sus montos o agrégale coberturas. Antes de guardar verás qué cambia y lo anterior queda en el historial.'
@@ -2378,6 +2407,7 @@ export function Sis2000ComboPage() {
             «¿se puede emitir?». La ficha del plan sigue disponible como alternativa.
           </p>
         )}
+        </TextoPlegable>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {modoEdicion && editId && (
@@ -2416,7 +2446,7 @@ export function Sis2000ComboPage() {
           Recargar
         </Button>
       </div>
-    </div>
+    </BandaPagina>
   );
 
   // ── Paso 1: Producto ──
@@ -2445,7 +2475,7 @@ export function Sis2000ComboPage() {
 
       {modoEdicion ? (
         <SectionPanel title="Producto del plan" description="En un plan que ya existe, el ramo, el producto y el tipo no se cambian desde aquí: las pólizas emitidas dependen de ellos." icon={Package}>
-          {cargandoPlan && <div className="h-24 animate-pulse rounded-xl bg-muted/60" />}
+          {cargandoPlan && <CargandoModerna texto="Leyendo el plan de Sis2000…" clasica={<div className="h-24 animate-pulse rounded-xl bg-muted/60" />} />}
           {errorPlan && (
             <>
               <AlertaError
@@ -2707,6 +2737,12 @@ export function Sis2000ComboPage() {
                       elegido ? 'border-indigo-400 bg-indigo-50 ring-1 ring-indigo-300' : 'border-border/60 bg-card hover:bg-muted/40',
                     )}
                   >
+                    {ayudasActivas && (
+                      <span className="cb-tipo-icono" aria-hidden>
+                        {o.valor === 'cosas' ? <Building2 className="h-7 w-7" /> : o.valor === 'personas' ? <Users className="h-7 w-7" /> : <Car className="h-7 w-7" />}
+                        {elegido && <Check className="cb-tipo-check h-4 w-4" />}
+                      </span>
+                    )}
                     <span className="flex items-center gap-2 text-sm font-semibold">
                       {o.titulo}
                       {sugerido && (
@@ -2946,7 +2982,7 @@ export function Sis2000ComboPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <ListaAnimada as="tbody">
                   {filtradas.map((v) => {
                     const { cobertura: c, fila } = v;
                     const habilitada = Boolean(fila && v.tarifa);
@@ -3056,7 +3092,7 @@ export function Sis2000ComboPage() {
                       </td>
                     </tr>
                   )}
-                </tbody>
+                </ListaAnimada>
               </table>
               <p className="px-3 py-2 text-xs text-muted-foreground">
                 {incluidas.length} marcada{incluidas.length === 1 ? '' : 's'} de {vistas.length}
@@ -3185,7 +3221,7 @@ export function Sis2000ComboPage() {
               Suma fija (mínima = máxima) en todas
             </Button>
           </div>
-          <ul className="space-y-3">
+          <ListaAnimada className="space-y-3">
             {incluidas.map((v) => {
               const cc = v.cobertura.ccobertura;
               const f = v.fila;
@@ -3326,7 +3362,7 @@ export function Sis2000ComboPage() {
                 </li>
               );
             })}
-          </ul>
+          </ListaAnimada>
           <p className="mt-3 text-right text-sm">
             Prima de referencia del plan (con las sumas máximas):{' '}
             <strong>
@@ -3506,7 +3542,7 @@ export function Sis2000ComboPage() {
             Marca coberturas en el paso 2 para ponerles suma y tabla.
           </p>
         ) : (
-          <ul className="space-y-3">
+          <ListaAnimada className="space-y-3">
             {incluidas.map((v) => {
               const cc = v.cobertura.ccobertura;
               const propia = filaPer(cc).ctablatar.trim();
@@ -3604,7 +3640,7 @@ export function Sis2000ComboPage() {
                 </li>
               );
             })}
-          </ul>
+          </ListaAnimada>
         )}
         {avisosPersonas.length > 0 && (
           <Alert variant="warning" className="mt-3">
@@ -3888,7 +3924,7 @@ export function Sis2000ComboPage() {
 
   // ── Paso 5: Revisar y confirmar ──
   const listaCoberturasTexto = (
-    <ul className="space-y-1.5">
+    <ListaAnimada className="space-y-1.5">
       {incluidas.map((v) => (
         <li key={v.cobertura.ccobertura} className="rounded-lg border border-border/40 bg-white px-3 py-2">
           <span className="font-semibold">{nombreCob(v)}</span>
@@ -3900,7 +3936,7 @@ export function Sis2000ComboPage() {
           <span className="block text-xs text-slate-600">{descripcionPrecio(v)}</span>
         </li>
       ))}
-    </ul>
+    </ListaAnimada>
   );
 
   const pasoRevisar = (
@@ -4014,7 +4050,7 @@ export function Sis2000ComboPage() {
           </Alert>
         )}
 
-        <dl className="mt-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <dl className="lm-kpis mt-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           {(
             [
               ['Producto', nombreProducto || '—', 'producto'],
@@ -4026,7 +4062,7 @@ export function Sis2000ComboPage() {
               ['Productores mancomunados', resumenMancomunado(mancPend), 'datos'],
             ] as Array<[string, string, PasoId]>
           ).map(([etiqueta, valor, p]) => (
-            <div key={etiqueta} className="flex items-baseline justify-between gap-3 border-b border-border/40 py-1">
+            <div key={etiqueta} className="lm-kpi-claro flex items-baseline justify-between gap-3 border-b border-border/40 py-1">
               <dt className="text-muted-foreground">{etiqueta}</dt>
               <dd className="flex items-baseline gap-2 text-right font-medium">
                 <span className="break-words">{valor}</span>
@@ -4234,10 +4270,32 @@ export function Sis2000ComboPage() {
     </Button>
   );
 
+  // Buscador Ctrl+K: pasos de este asistente y ramos ya cargados (sin llamadas nuevas).
+  useRegistrarComandos('combo', [
+    ...[...PASOS, ...pasosCompletar].map((p, i) => ({
+      id: `combo-paso-${i}`,
+      grupo: 'Pasos del combo' as const,
+      titulo: `Paso ${i + 1}: ${p.titulo}`,
+      detalle: p.resumen,
+      ejecutar: () => irAPaso(i),
+    })),
+    ...comandosDeRamos(ramosSis2000),
+  ]);
+
+  // Una sola fuente del avance: la barra de pasos y el panel derecho muestran este mismo número.
+  const checklistAyudas = construirChecklist(
+    PASOS.slice(0, PASOS.length - 1).map((p, i) => ({
+      indice: i,
+      titulo: p.titulo,
+      faltas: conCoberturas(p.id, incluidas.length, faltasDe(i).map((f) => f.texto)),
+    })),
+    gruposPlan.map((g, i) => ({ indice: PASOS.length + i, titulo: g.titulo, estado: estadoDeGrupo(g) })),
+  );
+
   const contenidoPasos: ReactNode[] = [pasoProducto, pasoCoberturas, pasoPrecios, pasoDatos, pasoRevisar];
 
   return (
-    <AppShell title={modoEdicion ? 'Editar plan' : 'Combos de coberturas'}>
+    <AppShell title={modoEdicion ? 'Editar plan' : 'Combos de coberturas'} maxWidth={ayudasActivas ? '1680' : undefined}>
       <div ref={arriba} className="scroll-mt-4" />
       {encabezado}
 
@@ -4248,15 +4306,20 @@ export function Sis2000ComboPage() {
         </Alert>
       )}
 
-      <BarraPasos pasos={[...PASOS, ...pasosCompletar]} actual={paso} estado={estadoPaso} onIr={irAPaso} />
+      <div className={ayudasActivas ? 'cb-layout' : 'contents'}>
+      {ayudasActivas ? (
+        <RailPasos pasos={[...PASOS, ...pasosCompletar]} corte={PASOS.length} actual={paso} estado={estadoPaso} onIr={irAPaso} avance={checklistAyudas.porcentaje} />
+      ) : (
+        <BarraPasos pasos={[...PASOS, ...pasosCompletar]} actual={paso} estado={estadoPaso} onIr={irAPaso} />
+      )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
-        <div className="min-w-0">
+      <div className="cb-grid grid gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="cb-main min-w-0">
           {/* Todos los pasos quedan montados (los paneles de proveedores y cobro por días guardan lo pendiente). */}
           {contenidoPasos.map((contenido, i) => (
-            <div key={PASOS[i].id} hidden={i !== paso} data-paso={i} onBlurCapture={registrarBlur}>
+            <PasoAnimado key={PASOS[i].id} activo={i === paso} data-paso={i} onBlurCapture={registrarBlur}>
               {contenido}
-            </div>
+            </PasoAnimado>
           ))}
           <CompletarPlan
             grupos={gruposPlan}
@@ -4301,7 +4364,8 @@ export function Sis2000ComboPage() {
           )}
         </div>
 
-        <Card className="hidden h-fit xl:sticky xl:top-28 xl:block">
+        <div className={ayudasActivas ? 'cb-panel' : 'contents'}>
+        <Card className="cb-tuplan hidden h-fit xl:sticky xl:top-28 xl:block">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Tu plan</CardTitle>
           </CardHeader>
@@ -4310,7 +4374,7 @@ export function Sis2000ComboPage() {
               <span className="text-muted-foreground">Producto:</span> {nombreProducto || '—'}
             </p>
             <p>
-              <span className="text-muted-foreground">Tipo:</span> {personas ? 'Personas' : 'Cosas'}
+              <span className="text-muted-foreground">Tipo:</span> {personas ? 'Personas' : automovil ? 'Automóvil' : 'Cosas'}
             </p>
             <p>
               <span className="text-muted-foreground">Coberturas:</span> {incluidas.length}
@@ -4333,6 +4397,50 @@ export function Sis2000ComboPage() {
             </p>
           </CardContent>
         </Card>
+        <PanelAyudas
+          checklist={checklistAyudas}
+          datos={{
+            producto: nombreProducto,
+            tipo: personas ? 'Personas' : automovil ? 'Automóvil' : 'Cosas',
+            coberturas: incluidas.length,
+            prima: personas ? null : `${cmoneda} ${formatoMonto(resumen.prima)}`,
+            asegurados: personas ? textoAsegurados : null,
+            plan: xplan.trim(),
+          }}
+          resumen={{
+            modoEdicion,
+            cplan,
+            nombrePlan: xplan,
+            producto: nombreProducto,
+            personas,
+            coberturas: incluidas.length,
+            moneda: cmoneda,
+            formasDePago: frecuencias.length,
+          }}
+          auto={{
+            mostrar: (automovil || completar.ramo?.familia === 'auto') && gruposPlan.some((g) => g.secciones.includes('tarifa-dias')),
+            sumaInicial: resumen.sumaMaxima,
+            moneda: cmoneda,
+          }}
+          mapa={{
+            producto: nombreProducto,
+            plan: [cplan.trim(), xplan.trim()].filter(Boolean).join(' · '),
+            coberturas: incluidas.map((v) => ({
+              codigo: v.cobertura.ccobertura,
+              nombre: nombreCob(v),
+              tarifa: personas ? (filaPer(v.cobertura.ccobertura).ctablatar.trim() || tablaPlan.trim()) : formatTarifaDescripcion(v.tarifa),
+            })),
+            tablasEdad: Object.entries(tablasLeidas).flatMap(([codigo, t]) =>
+              typeof t === 'object'
+                ? [{ codigo, nombre: t.xtablaedad, tramos: t.tramos.map((x) => ({ desde: x.nedad_min, hasta: x.nedad_max, tasa: x.pprima, prima: x.mprima })) }]
+                : [],
+            ),
+          }}
+          paso={paso}
+          onIr={irAPaso}
+        />
+        </div>
+      </div>
       </div>
 
       {confirmando && (

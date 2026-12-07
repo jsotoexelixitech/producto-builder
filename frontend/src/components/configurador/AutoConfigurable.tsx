@@ -227,7 +227,7 @@ export function TasaDiariaAuto({ planId, coberturas, soloLectura }: { planId: st
               deshabilitado={bloqueado}
             />
             <div className="overflow-x-auto">
-              <table className="min-w-[420px] text-left">
+              <table className="w-full min-w-[420px] text-left">
                 <thead className="text-slate-500">
                   <tr>
                     <th className="py-1 pr-3 font-medium">Tipo de vehículo</th>
