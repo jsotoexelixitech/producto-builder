@@ -17,7 +17,8 @@ import { BarraPasos, type EstadoPaso } from '@/components/sis2000/AsistentePasos
 import { Alert } from '@/components/ui/alert';
 import { AlertaError } from '@/components/ui/errores';
 import { Button } from '@/components/ui/button';
-import { InfoTip } from '@/components/ui/info-tip';
+import { AyudaPaso, LineaEstadoPaso } from '@/components/configurador/AyudaPaso';
+import { estadoPorCoberturas } from '@/lib/ayuda-paso';
 import { SeccionPlan } from '@/components/configurador/SeccionPlan';
 import { cn } from '@/lib/utils';
 import { BandaPagina } from '@/components/ayudas/BandaPagina';
@@ -110,6 +111,17 @@ export function Sis2000PlanFichaPage() {
     else irA(pasos[i - PASOS_PREVIOS_NUEVO_PLAN.length]);
   };
   const indicePaso = pasos.indexOf(seccion);
+  const estadoLocal = estadoPorCoberturas(seccion, plan ? coberturas.length : null);
+  /** Flechas, Inicio y Fin entre pestañas (patrón ARIA de pestañas con foco movible). */
+  const teclasPestanas = (e: React.KeyboardEvent<HTMLElement>) => {
+    const i = visibles.indexOf(seccion);
+    const paso = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const destino = e.key === 'Home' ? 0 : e.key === 'End' ? visibles.length - 1 : paso ? (i + paso + visibles.length) % visibles.length : -1;
+    if (destino < 0) return;
+    e.preventDefault();
+    irA(visibles[destino]);
+    requestAnimationFrame(() => document.getElementById(`tab-${visibles[destino]}`)?.focus());
+  };
   /** Desde la revisión: a la pestaña si está; si es una sección fuera del paso a paso, a la ficha; si no, al plan. */
   const irSeccionRevision = (s: string) => {
     if (visibles.includes(s)) irA(s);
@@ -208,33 +220,32 @@ export function Sis2000PlanFichaPage() {
       {asistente ? (
         <BarraPasos pasos={pasosBarra} actual={actualBarra} estado={estadoBarra} onIr={irBarra} />
       ) : (
-        <nav aria-label="Secciones del plan" className="mb-4 flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+        <div role="tablist" aria-label="Secciones del plan" onKeyDown={teclasPestanas} className="mb-4 flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
           {visibles.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => irA(s)}
-              aria-current={s === seccion ? 'page' : undefined}
+              role="tab"
+              id={`tab-${s}`}
+              aria-selected={s === seccion}
+              aria-controls="panel-seccion"
+              tabIndex={s === seccion ? 0 : -1}
               title={infoSeccion(s).resumen}
               className={cn(
-                'whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
+                'min-h-11 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2E6DBF]',
                 s === seccion ? 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200' : 'text-slate-600 hover:bg-slate-50',
               )}
             >
               {infoSeccion(s).titulo}
             </button>
           ))}
-        </nav>
+        </div>
       )}
 
       {cramo > 0 && seccion && (
-        <div className="space-y-2">
-          {infoSeccion(seccion).tabla && (
-            <p className="flex items-center gap-1 text-[11px] text-slate-500">
-              {infoSeccion(seccion).resumen}
-              <InfoTip text={`En Sis2000: ${infoSeccion(seccion).tabla}.`} />
-            </p>
-          )}
+        <div className="space-y-2" role={asistente ? undefined : "tabpanel"} id="panel-seccion" aria-labelledby={asistente ? undefined : `tab-${seccion}`}>
+          <AyudaPaso seccion={seccion} />
           <SeccionPlan
             seccion={seccion}
             id={id}
@@ -251,6 +262,7 @@ export function Sis2000PlanFichaPage() {
             onCambio={alCambiar}
             onIrSeccion={irSeccionRevision}
           />
+          {estadoLocal && <LineaEstadoPaso faltas={estadoLocal.faltas} okTexto={estadoLocal.ok} />}
         </div>
       )}
 

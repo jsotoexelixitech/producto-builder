@@ -7,6 +7,7 @@ import './moderna.css';
 import './moderna-lm.css';
 import './moderna-centro.css';
 import './moderna-contenido.css';
+import './moderna-diseno.css';
 
 interface ValorAyudas {
   /** false = apagado en el build (VITE_UI_AYUDAS=0): no hay interruptor ni nada nuevo. */

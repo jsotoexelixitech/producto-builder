@@ -46,6 +46,14 @@ export interface InfoSeccion {
   ejemplo?: string;
   /** true = lo que se guarda vale para TODOS los planes del ramo, no solo para este plan. */
   afectaRamo?: boolean;
+  /** Cómo se llena: 2 a 4 pasos cortos con verbo de acción. */
+  como?: string[];
+  /** Qué pasa en cotización o emisión si queda vacío o mal. */
+  siVacio?: string;
+  /** Pantalla equivalente del SIS (solo donde está confirmada); sin dato = no existe o no se sabe. */
+  sis?: string;
+  /** Términos técnicos del paso (claves de GLOSARIO). */
+  terminos?: string[];
 }
 
 const SECCION_INFO_BASE: Record<string, { titulo: string; resumen: string; tabla: string }> = {
@@ -71,6 +79,9 @@ const SECCION_INFO_BASE: Record<string, { titulo: string; resumen: string; tabla
   proveedores: { titulo: 'Proveedores', resumen: 'Proveedores de servicio del plan (grúa, clínicas, asistencia…)', tabla: 'maplprov_per' },
   'descuentos-recargos': { titulo: 'Descuentos y recargos', resumen: 'Descuento por dispositivos de seguridad y recargo por sustancias peligrosas (por ramo)', tabla: 'madisseg / masustac' },
   condominio: { titulo: 'Condominio', resumen: 'Tasas por antigüedad del inmueble, reparto de la prima y rango de tasa del ramo', tabla: 'MATARIFA_ANTIGUEDAD_NEXUS / MATARIFA_REPARTO_NEXUS / MATARIFA_RANGO_NEXUS' },
+  'tipos-vehiculo': { titulo: 'Tipos de vehículo del plan', resumen: 'Para qué tipos de vehículo se ofrece el plan (aplica cuando el plan tiene tipo 99)', tabla: 'macatvalores PLANTIPOVEH' },
+  'combo-precios': { titulo: 'Tarifas y tasas', resumen: 'Suma asegurada y cómo se cobra cada cobertura', tabla: 'maplantar / matarifa' },
+  'combo-revisar': { titulo: 'Revisar y confirmar', resumen: 'Qué se va a guardar en Sis2000', tabla: '' },
   revision: { titulo: 'Revisión', resumen: '¿El plan se puede emitir? Revisa lo que falta, sin cambiar nada', tabla: '' },
   /** La revisión usa «plan» para la cabecera (código, producto): se corrige en el formulario del plan. */
   plan: { titulo: 'Datos del plan', resumen: 'Nombre, código, producto, moneda y estado', tabla: 'maplanes / maplanes_per' },
@@ -145,14 +156,170 @@ const AYUDAS_SECCION: Record<string, { ayuda: string; ejemplo?: string; afectaRa
     afectaRamo: true,
   },
   condominio: { ayuda: 'Tasas según la antigüedad del inmueble y cómo se reparte la prima entre las partes del condominio.', ejemplo: 'Edificio de más de 20 años: tasa más alta.' },
+  'tipos-vehiculo': { ayuda: 'Los tipos de vehículo para los que se ofrece el plan. Solo aplica cuando el plan tiene tipo 99.', ejemplo: 'Automóvil y camioneta sí; moto no.' },
+  'combo-precios': { ayuda: 'Para cada cobertura del plan, la suma asegurada y cómo se calcula la prima.', ejemplo: 'Casco: suma 20.000 y tasa de 3 % = 600.' },
+  'combo-revisar': { ayuda: 'Último paso antes de guardar: muestra todo lo que se va a crear en Sis2000.', ejemplo: 'Si falta la vigencia, aparece aquí con un enlace para corregirla.' },
   revision: { ayuda: 'Revisa sin cambiar nada si el plan tiene lo necesario para emitirse y te lleva a corregir lo que falta.', ejemplo: 'En rojo: sin comisión cargada.' },
   producto: { ayuda: 'El producto agrupa los planes y define qué tipo de intermediario los usa.', ejemplo: 'Producto «Auto Renta Seguro».' },
   plan: { ayuda: 'Nombre, código, vigencia y moneda del plan.', ejemplo: 'Código AUTO01, vigente hasta 31-12-2099.' },
 };
 
+/** Glosario corto: cada término sale en el paso con su (i). */
+export const GLOSARIO: Record<string, string> = {
+  'suma asegurada': 'Monto máximo que paga el plan por esa cobertura en un siniestro.',
+  tasa: 'Porcentaje que se aplica a la suma asegurada para sacar la prima. Ejemplo: 3 % de 20.000 = 600.',
+  prima: 'Lo que paga el cliente por el seguro. Puede ser fija o salir de la tasa por la suma.',
+  deducible: 'Parte del daño que paga el asegurado de su bolsillo en cada siniestro.',
+  tarifa: 'Precio base de una cobertura dentro del ramo. Debe haber una sola vigente.',
+  vigencia: 'Fechas en que el plan o la tasa se puede usar. Una tasa vencida no cotiza.',
+  mancomunado: 'Póliza que comparten dos o más productores, cada uno con su porcentaje.',
+  fraccionamiento: 'Forma de dividir el pago: anual, semestral, trimestral o mensual.',
+  tramo: 'Rango desde-hasta (años, edades o sumas) con su propio valor. Fuera de todo tramo no cotiza.',
+  arancel: 'Tabla de comisiones: porcentaje de la prima que gana el productor.',
+  parentesco: 'Relación del asegurado con el titular (titular, cónyuge, hijo…).',
+  proveedor: 'Empresa que presta un servicio del plan: grúa, clínica, asistencia.',
+};
+
+type GuiaPaso = Pick<InfoSeccion, 'como' | 'siVacio' | 'sis' | 'terminos'>;
+
+/** Cómo se llena, qué pasa si falta, equivalente en el SIS y términos de cada paso. El qué es y el ejemplo salen de AYUDAS_SECCION. */
+const GUIA_PASO: Record<string, GuiaPaso> = {
+  producto: {
+    como: ['Elige el ramo.', 'Elige el producto al que pertenece el plan.', 'Revisa el tipo de plan que se propone.'],
+    siVacio: 'Sin producto no se puede crear el plan, ni cotizar ni emitir con él.',
+  },
+  plan: {
+    como: ['Escribe el nombre y el código del plan.', 'Indica la moneda y hasta cuándo está vigente.', 'Marca las formas de pago y quién puede ofrecerlo.'],
+    siVacio: 'Con la vigencia vencida o sin moneda, el plan no aparece al cotizar y no se puede emitir.',
+    sis: 'pantalla MAMPLANES (cosas y auto) o MAMPLANES_P (personas); formas de pago en MAMPLANES_FREC y quién lo vende en MAMUSUPL',
+    terminos: ['vigencia', 'fraccionamiento'],
+  },
+  coberturas: {
+    como: ['Marca las coberturas que incluye el plan.', 'Indica la suma asegurada de cada una.', 'Elige cómo se cobra: por tasa o por prima fija.'],
+    siVacio: 'Una cobertura sin suma o sin tarifa no cotiza: la prima sale en 0 o la cotización se rechaza.',
+    terminos: ['suma asegurada', 'tasa', 'prima'],
+  },
+  tarifas: {
+    como: ['Revisa que cada cobertura tenga su tarifa.', 'Entra a «Tarifas de la cobertura» para crear o corregir la tasa.', 'Deja una sola tasa vigente por tarifa.'],
+    siVacio: 'Sin tasa vigente no hay prima. Con dos tasas vigentes la prima se duplica.',
+    sis: 'pantalla MAMRACOTA',
+    terminos: ['tarifa', 'tasa', 'vigencia'],
+  },
+  deducibles: {
+    como: ['Elige la cobertura.', 'Escribe el deducible como monto o como porcentaje.', 'En auto, indica el descuento que da cada deducible.'],
+    siVacio: 'Sin deducible el plan se emite sin esa franquicia; con un valor mal puesto el cliente paga distinto de lo cotizado.',
+    terminos: ['deducible', 'prima'],
+  },
+  frecuencias: {
+    como: ['Marca cada forma de pago que ofrece el plan.', 'Revisa el número de cuotas de cada una.'],
+    siVacio: 'Sin formas de pago no se puede elegir cómo pagar al emitir.',
+    sis: 'pantalla MAMPLANES_FREC',
+    terminos: ['fraccionamiento'],
+  },
+  canales: {
+    como: ['Elige si el plan es para todos o solo para algunos.', 'Agrega o excluye productores y canales.'],
+    siVacio: 'Nadie que no esté incluido puede emitir el plan.',
+    sis: 'pantalla MAMUSUPL',
+  },
+  'quien-vende': {
+    como: ['Elige si el plan es para todos o solo para algunos.', 'Agrega o excluye productores, canales y gestores.', 'Si comparten póliza, reparte los porcentajes (suman 100 %).'],
+    siVacio: 'Nadie que no esté incluido puede emitir el plan; porcentajes que no suman 100 % se rechazan.',
+    sis: 'pantalla MAMUSUPL',
+    terminos: ['mancomunado'],
+  },
+  comisiones: {
+    como: ['Elige la cobertura.', 'Escribe el porcentaje de comisión del productor.', 'Guarda y revisa la lista.'],
+    siVacio: 'Sin comisión cargada queda en 0 %: el productor no gana nada por esa cobertura.',
+    sis: 'pantalla MAMARANC (arancel)',
+    terminos: ['arancel', 'prima'],
+  },
+  'tipos-uso': {
+    como: ['Elige el tipo y el uso del vehículo.', 'Escribe la prima base y las sumas.', 'Guarda: vale para todos los planes del ramo.'],
+    siVacio: 'Un tipo y uso sin prima base no cotiza RCV.',
+    sis: 'pantallas MAMTIPOS, MAMCATEV y MAMCATIP',
+    terminos: ['prima', 'suma asegurada'],
+  },
+  'tarifas-exceso': {
+    como: ['Elige la clase y el grupo del vehículo.', 'Escribe la tasa de exceso.', 'Guarda: vale para todos los planes.'],
+    siVacio: 'Sin tasa para su clase y grupo, el exceso de límite no se cotiza.',
+    terminos: ['tasa'],
+  },
+  'tasas-antiguedad': {
+    como: ['Agrega un tramo con años desde y hasta.', 'Escribe la tasa de ese tramo.', 'Revisa que los tramos no se pisen ni dejen huecos.'],
+    siVacio: 'Un vehículo con una antigüedad fuera de los tramos no se puede cotizar.',
+    terminos: ['tramo', 'tasa'],
+  },
+  'tasa-casco': {
+    como: ['Elige el tipo de vehículo.', 'Indica el rango de suma y de antigüedad.', 'Escribe la tasa y guarda: vale para todos los planes del ramo.'],
+    siVacio: 'Sin tasa para ese tipo, suma y antigüedad no se cotiza el casco.',
+    sis: 'pantalla MAMTARIFA_CASCO',
+    terminos: ['tasa', 'tramo', 'suma asegurada'],
+  },
+  'tarifa-dias': {
+    como: ['Elige la cobertura.', 'Escribe la tasa diaria o la tabla de días.', 'Revisa el ejemplo con la suma y los días.'],
+    siVacio: 'Sin tasa por días la prima sale en 0.',
+    terminos: ['tasa', 'suma asegurada'],
+  },
+  'edades-parentesco': {
+    como: ['Elige el parentesco.', 'Escribe la edad mínima y la máxima.', 'Guarda cada fila.'],
+    siVacio: 'Un asegurado fuera de esas edades se rechaza al cotizar.',
+    sis: 'pantalla MAMEDADES_P',
+    terminos: ['parentesco'],
+  },
+  'tablas-edad': {
+    como: ['Revisa qué tablas usan las coberturas.', 'Abre el asistente de planes para cambiar los tramos.', 'Verifica que todas las edades caigan en un tramo.'],
+    siVacio: 'Una edad fuera de los tramos queda con prima 0; sin tablas no se cotiza.',
+    sis: 'pantalla MAMTARIFAS_P',
+    terminos: ['tramo', 'parentesco', 'prima'],
+  },
+  proveedores: {
+    como: ['Busca el proveedor.', 'Agrégalo al plan.', 'Quita los que ya no presten el servicio.'],
+    siVacio: 'Sin proveedores las pólizas nuevas salen sin red de servicio (grúa, clínicas…).',
+    sis: 'pantalla MAMPLPROV_PER',
+    terminos: ['proveedor'],
+  },
+  'descuentos-recargos': {
+    como: ['Elige el dispositivo o la sustancia.', 'Escribe el porcentaje de descuento o de recargo.', 'Guarda: vale para todos los planes del ramo.'],
+    siVacio: 'Sin porcentaje no se aplica el descuento ni el recargo a la prima.',
+    terminos: ['prima'],
+  },
+  condominio: {
+    como: ['Consulta las tasas por antigüedad del inmueble.', 'Revisa el reparto de la prima.', 'Para cambiarlas, pide el ajuste al equipo técnico: esta pantalla es de consulta.'],
+    siVacio: 'Sin tasa para la antigüedad del inmueble no se cotiza el condominio.',
+    terminos: ['tasa', 'prima'],
+  },
+  'tipos-vehiculo': {
+    como: ['Marca los tipos de vehículo para los que se ofrece el plan.', 'Guarda.', 'Recuerda que aplica cuando el plan tiene tipo 99.'],
+    siVacio: 'Sin tipos marcados, el plan no se ofrece para ningún vehículo.',
+  },
+  'combo-precios': {
+    como: ['Escribe la suma asegurada de cada cobertura.', 'Elige cómo se cobra: por tasa o por prima fija.', 'Si el plan tiene deducibles, indica su valor.'],
+    siVacio: 'Una cobertura sin suma ni tasa o prima no cotiza: la prima sale en 0 o se rechaza.',
+    sis: 'pantalla MAMRACOTA',
+    terminos: ['suma asegurada', 'tasa', 'prima', 'deducible'],
+  },
+  'combo-revisar': {
+    como: ['Lee el resumen de lo que se va a guardar.', 'Corrige lo que aparezca en la lista de faltantes.', 'Confirma con «Crear plan en Sis2000».'],
+    siVacio: 'Con faltantes el plan no se puede guardar.',
+  },
+  revision: {
+    como: ['Lee la lista: rojo impide emitir, ámbar es un aviso.', 'Toca cada punto para ir a corregirlo.', 'Vuelve aquí hasta que no quede nada en rojo.'],
+    siVacio: 'Un plan con puntos en rojo no se puede emitir.',
+  },
+};
+
 export const SECCION_INFO: Record<string, InfoSeccion> = Object.fromEntries(
-  Object.entries(SECCION_INFO_BASE).map(([k, v]) => [k, { ...v, ...(AYUDAS_SECCION[k] ?? {}) }]),
+  Object.entries(SECCION_INFO_BASE).map(([k, v]) => [k, { ...v, ...(AYUDAS_SECCION[k] ?? {}), ...(GUIA_PASO[k] ?? {}) }]),
 );
+
+/** Pasos del asistente de planes (Combo) → sección cuya ayuda usan. */
+export const SECCION_DE_PASO_COMBO: Record<string, string> = {
+  producto: 'producto',
+  coberturas: 'coberturas',
+  precios: 'combo-precios',
+  datos: 'plan',
+  revisar: 'combo-revisar',
+};
 
 export function infoSeccion(seccion: string): InfoSeccion {
   return SECCION_INFO[seccion] ?? { titulo: seccion, resumen: '', tabla: '' };

@@ -1,0 +1,11 @@
+/* Alineación con la paleta del skill de diseño: acción principal Pennsylvania #0F1A5A, foco y enlaces Azul Señal #2E6DBF.
+   Va al final de las hojas de Moderna; para volver al violeta basta quitar este archivo del AyudasProvider. */
+.ui-moderna {
+  --m-acento: #0f1a5a;
+  --m-acento-suave: #e8ebf7;
+}
+.ui-moderna :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: #2e6dbf; }
+.ui-moderna :is(.app-sidebar, .lm-banda, .brand-hero, .cb-panel-caja) :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: #a9c4ee; }
+@media (max-width: 480px) {
+  .ui-moderna .cb-main :is(button, [role='tab']) { min-height: 2.75rem; }
+}

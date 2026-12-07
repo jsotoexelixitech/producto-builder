@@ -38,6 +38,7 @@ import { BandaPagina } from '@/components/ayudas/BandaPagina';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { InfoTip } from '@/components/ui/info-tip';
+import { AyudaPaso } from '@/components/configurador/AyudaPaso';
 import { validarJsonObjeto } from '@/lib/validar-json';
 import { useAvisoSinGuardar, useCambiosSinGuardar } from '@/components/ui/aviso-sin-guardar';
 import {
@@ -384,6 +385,7 @@ export function Sis2000PlanFormPage() {
           </>
         )}
       </Alert>
+      <AyudaPaso seccion="plan" className="mb-3" />
       <p className="mb-1 text-xs text-muted-foreground">
         Graba el plan en Sis2000 junto con la lista de productores y canales que pueden ofrecerlo.
       </p>

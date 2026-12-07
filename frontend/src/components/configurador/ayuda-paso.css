@@ -1,0 +1,19 @@
+/* Ayuda por paso. Paleta del skill de diseño: Pennsylvania #0F1A5A, Azul Señal #2E6DBF, línea #E3E5EC, atenuado #5E6275. */
+.ap-caja { border: 1px solid #e3e5ec; border-radius: 12px; background: #fff; color: #091133; font-size: 0.8125rem; line-height: 1.5; }
+.ap-cabecera { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; padding: 0.5rem 0.875rem; border-radius: 12px; color: #0f1a5a; font-weight: 600; text-align: left; }
+.ap-cabecera:hover { background: #f4f5f8; }
+.ap-cabecera:focus-visible { outline: 3px solid #2e6dbf; outline-offset: 2px; }
+.ap-titulo { flex: 1 1 auto; }
+.ap-ramo { border: 1px solid #fcd34d; background: #fffbeb; color: #78350f; border-radius: 999px; padding: 0.125rem 0.5rem; font-size: 0.6875rem; font-weight: 600; }
+.ap-flecha { transition: transform 180ms ease; }
+.ap-flecha-abierta { transform: rotate(180deg); }
+.ap-cuerpo { display: grid; gap: 0.5rem; padding: 0.25rem 0.875rem 0.875rem; border-top: 1px solid #e3e5ec; padding-top: 0.75rem; }
+.ap-cuerpo p { margin: 0; }
+.ap-pasos { margin: 0.25rem 0 0; padding-left: 1.25rem; list-style: decimal; }
+.ap-sis { display: flex; align-items: flex-start; gap: 0.375rem; color: #5e6275; }
+.ap-terminos { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; color: #5e6275; }
+.ap-termino { display: inline-flex; align-items: center; gap: 0.25rem; border: 1px solid #e3e5ec; border-radius: 999px; background: #f4f5f8; padding: 0.125rem 0.5rem; color: #091133; }
+.ap-estado { display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0 0; padding: 0.625rem 0.875rem; border-radius: 10px; border: 1px solid; font-size: 0.8125rem; font-weight: 500; }
+.ap-estado-ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+.ap-estado-falta { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
+@media (prefers-reduced-motion: reduce) { .ap-flecha { transition: none; } }

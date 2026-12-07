@@ -80,7 +80,8 @@ import {
   type PasoAsistente,
 } from '@/components/sis2000/AsistentePasos';
 import { formatoMonto2 } from '@/lib/sis2000-tramos';
-import { normalizarRamo, type FamiliaRamo } from '@/lib/configurador';
+import { normalizarRamo, SECCION_DE_PASO_COMBO, type FamiliaRamo } from '@/lib/configurador';
+import { AyudaPaso, LineaEstadoPaso } from '@/components/configurador/AyudaPaso';
 import { SIN_TASA_NI_PRIMA } from '@/lib/configurador-fase2';
 import {
   ETIQUETA_ESTADO,
@@ -4318,7 +4319,12 @@ export function Sis2000ComboPage() {
           {/* Todos los pasos quedan montados (los paneles de proveedores y cobro por días guardan lo pendiente). */}
           {contenidoPasos.map((contenido, i) => (
             <PasoAnimado key={PASOS[i].id} activo={i === paso} data-paso={i} onBlurCapture={registrarBlur}>
+              <AyudaPaso seccion={SECCION_DE_PASO_COMBO[PASOS[i].id]} className="mb-4" />
               {contenido}
+              <LineaEstadoPaso
+                faltas={(i === PASOS.length - 1 ? faltas : faltasDe(i)).map((f) => f.texto)}
+                okTexto={i === PASOS.length - 1 ? 'No falta nada: ya puedes guardar el plan.' : undefined}
+              />
             </PasoAnimado>
           ))}
           <CompletarPlan

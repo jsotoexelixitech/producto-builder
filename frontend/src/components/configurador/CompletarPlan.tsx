@@ -12,7 +12,8 @@ import type { GrupoCompletar } from '@/lib/configurador-combo';
 import { entenderError, type ErrorEntendible } from '@/lib/errores';
 import { Alert } from '@/components/ui/alert';
 import { AlertaError } from '@/components/ui/errores';
-import { InfoTip } from '@/components/ui/info-tip';
+import { AyudaPaso, LineaEstadoPaso } from '@/components/configurador/AyudaPaso';
+import { faltasDeRevision } from '@/lib/ayuda-paso';
 import { SeccionPlan } from '@/components/configurador/SeccionPlan';
 
 type Fila = Record<string, unknown>;
@@ -153,7 +154,7 @@ export function CompletarPlan({
                       {info.afectaRamo && <InsigniaRamo />}
                     </h2>
                   )}
-                  <AyudaSeccion seccion={s} conInsignia={g.secciones.length === 1} />
+                  <AyudaPaso seccion={s} />
                   {plan || errorPlan ? (
                     <SeccionPlan
                       seccion={s}
@@ -174,6 +175,7 @@ export function CompletarPlan({
                   ) : (
                     <p className="text-xs text-slate-500">Leyendo el plan…</p>
                   )}
+                  <LineaEstadoPaso faltas={faltasDeRevision(datos.revision?.items, s)} />
                 </section>
               );
             })}
@@ -195,23 +197,3 @@ function InsigniaRamo() {
   );
 }
 
-/** Qué es, para qué sirve y un ejemplo; el nombre de la tabla va solo en el tooltip. */
-function AyudaSeccion({ seccion, conInsignia }: { seccion: string; conInsignia: boolean }) {
-  const info = infoSeccion(seccion);
-  if (!info.ayuda && !info.resumen) return null;
-  return (
-    <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs text-sky-950">
-      <p className="flex flex-wrap items-center gap-1">
-        {conInsignia && info.afectaRamo && <InsigniaRamo />}
-        <span>{info.ayuda ?? info.resumen}</span>
-        {info.tabla && <InfoTip text={`En Sis2000: ${info.tabla}.`} />}
-      </p>
-      {info.ejemplo && (
-        <p className="mt-1 text-sky-900">
-          <span className="font-semibold">Ejemplo: </span>
-          {info.ejemplo}
-        </p>
-      )}
-    </div>
-  );
-}
