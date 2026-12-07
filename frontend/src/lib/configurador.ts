@@ -63,6 +63,7 @@ const SECCION_INFO_BASE: Record<string, { titulo: string; resumen: string; tabla
   frecuencias: { titulo: 'Formas de pago', resumen: 'Cómo se fracciona el pago: anual, semestral, trimestral, mensual…', tabla: 'maplanes_frec' },
   canales: { titulo: 'Quién lo vende', resumen: 'Productores y canales que pueden emitir el plan', tabla: 'mausuplan' },
   comisiones: { titulo: 'Comisiones', resumen: '% de la prima para el productor; sin comisión cargada queda en 0 %', tabla: 'maarancel' },
+  'tipos-vehiculo': { titulo: 'Tipos de vehículo', resumen: 'A qué vehículos se ofrece el plan en Nexus (varios tipos, todos salvo moto o uno solo)', tabla: 'macatvalores PLANTIPOVEH / maplanes.ctipo' },
   'tipos-uso': { titulo: 'Tipo y uso del vehículo', resumen: 'Prima base de RCV y sumas por tipo y uso; afecta a todos los planes del ramo', tabla: 'macattip' },
   'tarifas-exceso': { titulo: 'Tarifas de exceso', resumen: 'Tasa de exceso de Auto/Casco por clase y grupo; tabla general, no es la de RCV por tipo y uso', tabla: 'PRTARIFA_EXCESO' },
   'tasas-antiguedad': { titulo: 'Tasa por antigüedad', resumen: 'Tasa de casco según los años del vehículo; fuera de tramo no cotiza', tabla: 'maplantar_ano' },
@@ -123,6 +124,10 @@ const AYUDAS_SECCION: Record<string, { ayuda: string; ejemplo?: string; afectaRa
     ejemplo: 'Dos productores mancomunados: 60 % y 40 % de la póliza.',
   },
   comisiones: { ayuda: 'Porcentaje de la prima que gana el productor. Sin comisión cargada queda en 0 %.', ejemplo: '12 % de una prima de 1.000 = 120.' },
+  'tipos-vehiculo': {
+    ayuda: 'Define para qué vehículos aparece el plan al cotizar en Nexus. Si el plan es «varios tipos» y no tiene lista, no aparece para nadie.',
+    ejemplo: 'Plan solo para Particular (1), Rústico (2) y Pick-up (9).',
+  },
   'tipos-uso': {
     ayuda: 'Prima base y sumas según el tipo de vehículo y su uso. Vale para todos los planes del ramo, no solo para este.',
     ejemplo: 'Automóvil particular: prima base de RCV de 85.',

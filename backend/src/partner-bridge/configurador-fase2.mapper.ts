@@ -318,6 +318,20 @@ export function aDeduciblesAuto(p: Obj) {
 }
 
 /**
+ * PUT planes/:cramo/:cplan/auto/tipos-vehiculo (macatvalores PLANTIPOVEH): { tipos: [ctipo], usarLista }. nest-api valida
+ * contra matipos del ramo y, con usarLista, deja el plan en tipo 99 en la misma transacción.
+ */
+export function aTiposVehiculo(p: Obj) {
+  const tipos = [...new Set((Array.isArray(p.tipos) ? p.tipos : []).map((v) => num(v)).filter((v): v is number => v !== undefined))];
+  return { tipos, ...limpio({ usarLista: bool(p.usarLista) }) };
+}
+
+/** PUT planes/:cramo/:cplan/auto/tipo-plan (maplanes.ctipo de la versión vigente): { ctipo } = 0, 99 o un tipo del ramo. */
+export function aTipoPlan(p: Obj) {
+  return limpio({ ctipo: num(p.ctipo) });
+}
+
+/**
  * PUT ramos/:cramo/cobertura-depende (separam, grupo EMI): { hijas: [{ ccobertura, psuma }] }, máximo 4 (cvdefecto1..4 con
  * pporce1..4). El padre es ccoberdepe y lo marca La Mundial. nest-api valida (existen en el ramo, sin repetidas, % 0 a 100).
  */

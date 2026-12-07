@@ -8,6 +8,7 @@ import { DeduciblesPanel } from '@/components/configurador/DeduciblesPanel';
 import { RevisionPlanPanel } from '@/components/configurador/RevisionPlanPanel';
 import { TasasAntiguedadPanel } from '@/components/configurador/TasasAntiguedadPanel';
 import { TiposUsoPanel } from '@/components/configurador/TiposUsoPanel';
+import { TiposVehiculoPanel } from '@/components/configurador/TiposVehiculoPanel';
 import { TarifasExcesoPanel } from '@/components/configurador/TarifasExcesoPanel';
 import { CoberturasPlanPanel } from '@/components/configurador/CoberturasPlanPanel';
 import { CondominioPanel } from '@/components/configurador/CondominioPanel';
@@ -80,6 +81,8 @@ export function SeccionPlan({
       return <QuienVendePanel planId={id} soloLectura={soloLectura} onCambio={onCambio} />;
     case 'comisiones':
       return <ComisionesPanel planId={id} coberturas={coberturas} onCambio={onCambio} />;
+    case 'tipos-vehiculo':
+      return <TiposVehiculoPanel planId={id} soloLectura={soloLectura} onCambio={onCambio} />;
     case 'tipos-uso':
       return <TiposUsoPanel cramo={cramo} onCambio={onCambio} />;
     case 'tarifas-exceso':

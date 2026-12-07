@@ -16,7 +16,7 @@ const tipoDescRec = (v: string): TipoDescRec => {
 
 const tipoAutoParametro = (v: string): TipoAutoParametro => {
   if ((TIPOS_AUTO_PARAMETRO as string[]).includes(v)) return v as TipoAutoParametro;
-  throw new BadRequestException('Usa «tasa-diaria» o «deducibles».');
+  throw new BadRequestException('Usa «tasa-diaria», «deducibles», «tipos-vehiculo» o «tipo-plan».');
 };
 
 /**
