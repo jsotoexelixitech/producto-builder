@@ -133,7 +133,8 @@ type CuerpoF2 = Record<string, unknown>;
 /** Respuesta de una escritura: datos de nest-api + `advertencias` (informativas) y `grabado: false` si pide confirmar. */
 export type RespuestaEscrituraF2 = Record<string, unknown> & { advertencias?: string[]; grabado?: boolean };
 /** Parámetros de auto en macatvalores: tasa diaria y descuento por deducible. */
-export type TipoAutoParametroApi = 'tasa-diaria' | 'deducibles';
+/** tipos-vehiculo = lista PLANTIPOVEH; tipo-plan = maplanes.ctipo (solo PUT; se lee con tipos-vehiculo). */
+export type TipoAutoParametroApi = 'tasa-diaria' | 'deducibles' | 'tipos-vehiculo' | 'tipo-plan';
 
 const rutaPlanF2 = (planId: string) => `/core/sis2000/plans/${encodeURIComponent(planId)}`;
 const rutaRamoF2 = (cramo: number) => `/core/sis2000/ramos/${encodeURIComponent(String(cramo))}`;

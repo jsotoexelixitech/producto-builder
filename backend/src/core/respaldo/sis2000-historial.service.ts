@@ -73,6 +73,8 @@ export type SeccionRespaldo =
   // Auto configurable (macatvalores PLAN_TASA_DIARIA / PLAN_DEDUCIBLE)
   | 'TASA-DIARIA'
   | 'DEDUCIBLE-DESCUENTO'
+  // Tipos de vehículo del plan (macatvalores PLANTIPOVEH) y tipo del plan (maplanes.ctipo)
+  | 'TIPOS-VEHICULO'
   // Coberturas padre e hija con % de suma (macatvalores PLAN_COB_DEPENDE, ramo 18)
   | 'COBERTURA-DEPENDE'
   // Productores mancomunados (macatvalores PLAN_MANCOMUNADO)
