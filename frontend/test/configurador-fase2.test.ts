@@ -39,6 +39,7 @@ import {
   validarAltaQuienVende,
   validarCabecera,
   validarCoberturaPersonas,
+  sinTasaNiPrima,
   validarCoberturaPlan,
   validarCondominio,
   validarDescRec,
@@ -167,6 +168,21 @@ describe('coberturas del plan', () => {
     assert.deepEqual(cuerpoCoberturaPlan(f, false), { msumamin: 0, msumamax: 1000, pprima: 2.5 });
     assert.ok(validarCoberturaPlan({ ...f, msumamin: '2000' }, false).msumamin);
     assert.ok(validarCoberturaPlan({ ...f, valor: '150' }, false).valor);
+  });
+
+  it('tasa y prima opcionales: vacías o en 0 se graba 0 y solo se avisa', () => {
+    const base = { ccobertura: '1', ctarifa: '1', msumamin: '0', msumamax: '1000', bobligatoria: false };
+    for (const modo of ['tasa', 'prima'] as const) {
+      for (const valor of ['', '0']) {
+        const f = { ...base, modo, valor };
+        assert.deepEqual(validarCoberturaPlan(f, true), {});
+        assert.equal(sinTasaNiPrima(f), true);
+        assert.equal(cuerpoCoberturaPlan(f, false)[modo === 'tasa' ? 'pprima' : 'mprima'], 0);
+      }
+    }
+    assert.equal(sinTasaNiPrima({ valor: '2.5' }), false);
+    assert.ok(validarCoberturaPlan({ ...base, modo: 'prima', valor: '-1' }, true).valor);
+    assert.ok(validarCoberturaPlan({ ...base, modo: 'tasa', valor: '', msumamax: '' }, true).msumamax);
   });
 
   it('última obligatoria y personas con parentescos sin repetir', () => {

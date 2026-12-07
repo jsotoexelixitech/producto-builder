@@ -525,7 +525,14 @@ export function formDeCoberturaPlan(c: CoberturaPlanFila): CoberturaPlanForm {
   };
 }
 
-/** Suma mínima ≤ máxima, montos ≥ 0 y prima o tasa (excluyentes; la tasa es % de 0 a 100). */
+/** Aviso informativo (no es error) cuando la cobertura del plan queda sin tasa ni prima. */
+export const SIN_TASA_NI_PRIMA =
+  'Sin tasa ni prima: se graba 0. En RCV se usa la tasa del tipo y uso; en patrimoniales la prima la fija Técnico o el cotizador al emitir.';
+
+/** La cobertura queda sin tasa ni prima (valor vacío o 0): se graba 0 y se avisa, sin bloquear. */
+export const sinTasaNiPrima = (f: Pick<CoberturaPlanForm, 'valor'>): boolean => vacio(f.valor) || aNumero(f.valor) === 0;
+
+/** Suma mínima ≤ máxima, montos ≥ 0 y prima o tasa opcionales (excluyentes; vacías = 0; la tasa es % de 0 a 100). */
 export function validarCoberturaPlan(f: CoberturaPlanForm, nueva: boolean): Partial<Record<keyof CoberturaPlanForm, string>> {
   const e: Partial<Record<keyof CoberturaPlanForm, string>> = {};
   if (nueva && vacio(f.ccobertura)) e.ccobertura = 'Elige la cobertura.';
@@ -537,8 +544,8 @@ export function validarCoberturaPlan(f: CoberturaPlanForm, nueva: boolean): Part
   else if (max === undefined || max < 0) e.msumamax = 'La suma máxima es un número de 0 o más.';
   if (!e.msumamin && !e.msumamax && min !== undefined && max !== undefined && min > max) e.msumamin = 'La suma mínima no puede ser mayor que la máxima.';
   const v = aNumero(f.valor);
-  if (vacio(f.valor)) e.valor = f.modo === 'tasa' ? 'Escribe la tasa (%).' : 'Escribe la prima.';
-  else if (v === undefined || v < 0) e.valor = 'Debe ser un número de 0 o más.';
+  if (vacio(f.valor)) return e; // opcional: sin tasa ni prima se graba 0
+  if (v === undefined || v < 0) e.valor = 'Debe ser un número de 0 o más.';
   else if (f.modo === 'tasa' && v > 100) e.valor = 'La tasa es un porcentaje: entre 0 y 100.';
   return e;
 }

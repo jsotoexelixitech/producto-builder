@@ -249,9 +249,9 @@ export function validatePlanPayload(payload: Record<string, unknown>): string[] 
       // suma_calculada: la suma llega al emitir (unidades × valor por unidad); se graba 0 sin prima ni tasa.
       if (c.suma_calculada === true) return;
       if (!(Number(c.msumamax) > 0)) errores.push(`${n}: msumamax debe ser mayor a 0.`);
-      if (!(Number(c.mprima) > 0) && !(Number(c.pprima) > 0)) {
-        errores.push(`${n}: necesita prima fija (mprima) o tasa (pprima) mayor a 0.`);
-      }
+      // Prima y tasa son opcionales: con las dos en 0 se graba 0 (RCV usa macattip.ptasaexc; en patrimoniales la
+      // prima la fija Técnico o el cotizador al emitir). Solo se rechazan los negativos.
+      if (Number(c.mprima) < 0 || Number(c.pprima) < 0) errores.push(`${n}: la prima (mprima) y la tasa (pprima) no pueden ser negativas.`);
     } else {
       const parentescos = Array.isArray(c.parentescos) ? (c.parentescos as Record<string, unknown>[]) : [];
       if (parentescos.length === 0) errores.push(`${n}: agrega al menos un parentesco.`);
