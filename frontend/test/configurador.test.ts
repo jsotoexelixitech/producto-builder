@@ -20,6 +20,7 @@ import {
   tramosVigentes,
   validarComision,
   validarDeducible,
+  validarMaximoSinDeducible,
   validarTramos,
 } from '../src/lib/configurador.ts';
 
@@ -158,5 +159,20 @@ describe('ramo y revisión', () => {
     });
     assert.deepEqual(ordenarRevision(rev.items).map((i) => i.codigo), ['b', 'c', 'a']);
     assert.deepEqual(contarRevision(rev.items), { error: 1, aviso: 1, ok: 1 });
+  });
+});
+
+describe('validarMaximoSinDeducible', () => {
+  const sin = deducibleDeFila(null);
+  it('rechaza desembolso máximo sin deducible (local o en moneda del plan)', () => {
+    assert.match(validarMaximoSinDeducible(sin, '100', '') ?? '', /sin existir Deducible/);
+    assert.ok(validarMaximoSinDeducible(sin, '', '50'));
+    assert.ok(validarMaximoSinDeducible({ ...sin, bfraded: 'D', mdedu_fran: '0' }, '10', ''));
+  });
+  it('acepta con deducible en monto o solo en porcentaje, o sin máximo', () => {
+    assert.equal(validarMaximoSinDeducible({ ...sin, bfraded: 'D', mdedu_franext: '10' }, '', '100'), null);
+    assert.equal(validarMaximoSinDeducible({ ...sin, bfraded: 'F', pdedu_fran: '5' }, '100', ''), null);
+    assert.equal(validarMaximoSinDeducible(sin, '', ''), null);
+    assert.equal(validarMaximoSinDeducible(sin, '0', ' '), null);
   });
 });

@@ -487,6 +487,17 @@ export function validarDeducible(f: DeducibleForm): Partial<Record<keyof Deducib
   return e;
 }
 
+/**
+ * Regla del SIS: «Máximo pago del Cliente sin existir Deducible». Hay deducible si el tipo está elegido y algún monto
+ * o el porcentaje es mayor que 0 (un deducible solo en % cuenta). Devuelve el mensaje o null.
+ */
+export function validarMaximoSinDeducible(f: DeducibleForm, mmaxDesem: string, mmaxDesemext: string): string | null {
+  const n = (v: string) => Number(v.trim().replace(',', '.'));
+  const hayMaximo = [mmaxDesem, mmaxDesemext].some((v) => v.trim() && Number.isFinite(n(v)) && n(v) !== 0);
+  const hayDeducible = !!f.bfraded && [f.mdedu_fran, f.mdedu_franext, f.pdedu_fran].some((v) => v.trim() && n(v) > 0);
+  return hayMaximo && !hayDeducible ? 'Máximo pago del Cliente sin existir Deducible: indica el deducible o deja el desembolso máximo vacío.' : null;
+}
+
 /** Cuerpo para la API. `paraEditar`: «Sin deducible» manda bfraded null y montos en 0 (quita el deducible). */
 export function cuerpoDeducible(f: DeducibleForm, paraEditar = false): Record<string, unknown> {
   const n = (v: string) => (v.trim() ? Number(v.trim().replace(',', '.')) : undefined);

@@ -8,6 +8,7 @@ import {
   fechaIso,
   textoDeducible,
   validarDeducible,
+  validarMaximoSinDeducible,
   type CoberturaDelPlan,
   type DeducibleForm,
 } from '@/lib/configurador';
@@ -147,6 +148,13 @@ function DeducibleCobertura({
     if (donde === 'plan' && [desembolso.mmax_desem, desembolso.mmax_desemext].some((v) => v.trim() && !(Number(n(v)) >= 0))) {
       setError(entenderError(new Error('El desembolso máximo no puede ser negativo.')));
       return;
+    }
+    if (donde === 'plan') {
+      const sinDeducible = validarMaximoSinDeducible(enPlan, desembolso.mmax_desem, desembolso.mmax_desemext);
+      if (sinDeducible) {
+        setError(entenderError(new Error(sinDeducible)));
+        return;
+      }
     }
     setGuardando(true);
     setError(null);
