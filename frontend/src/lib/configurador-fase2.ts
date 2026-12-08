@@ -32,6 +32,10 @@ export function listaDe(r: unknown, claves: string[] = ['filas', 'items', 'rows'
   }
   return [];
 }
+/** GET productos/:cproducto responde { existe: false } si el código del plan no está en maproductos (lo normal en Sis2000). */
+export function productoFueraDeCatalogo(r: unknown): boolean {
+  return Boolean(r) && typeof r === 'object' && !Array.isArray(r) && (r as Obj).existe === false;
+}
 const verdadero = (v: unknown) => v === true || v === 1 || ['1', 'TRUE', 'S', 'T', 'Y', 'SI', 'SÍ'].includes(texto(v).toUpperCase());
 
 // ── Catálogo de ramos ─────────────────────────────────────────────────────────

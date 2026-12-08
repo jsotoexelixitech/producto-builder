@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { PartnerBridgeService, productoEscrituraHabilitada } from '../partner-bridge/partner-bridge.service';
 import { partirPlanId } from '../partner-bridge/configurador.mapper';
 import {
@@ -222,9 +222,19 @@ export class ConfiguradorFase2Service {
 
   // ── Producto (maproductos) ──
 
+  /**
+   * En Sis2000 la mayoría de los planes usa un código de producto que no está en maproductos ('0', '1', 'E', 'E2'…):
+   * no es un error. En ese caso responde { existe: false } (200) en vez del 404 de nest-api, que la consola del
+   * navegador marca como error al abrir la ficha o la edición del plan.
+   */
   async leerProducto(cproducto: string) {
     if (!t(cproducto)) throw new BadRequestException('Falta el código del producto.');
-    return this.leer(`productos/${enc(cproducto)}`);
+    try {
+      return await this.leer(`productos/${enc(cproducto)}`);
+    } catch (e) {
+      if (e instanceof HttpException && e.getStatus() === 404) return { existe: false, cproducto: t(cproducto) };
+      throw e;
+    }
   }
 
   /** PATCH productos/:cproducto (no cambia cproducto ni cramo). Misma bandera que crear: SIS2000_PRODUCTO_ESCRITURA. */

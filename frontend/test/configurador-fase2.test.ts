@@ -34,6 +34,7 @@ import {
   partirCodigos,
   PRODUCTO_VACIO,
   productoDeFila,
+  productoFueraDeCatalogo,
   ramoPermiteCrearPlan,
   validarAjusteCasco,
   validarAltaQuienVende,
@@ -281,5 +282,14 @@ describe('tasa de casco por versiones', () => {
     const e = Object.assign(new Error('Guardar el condominio todavía no está disponible.'), { status: 501 });
     assert.equal(esNoImplementado(e), true);
     assert.equal(entenderError(e).tipo, 'no-disponible');
+  });
+});
+
+describe('producto del plan fuera de maproductos', () => {
+  it('{ existe: false } = código propio del plan (aviso, no error); un producto o una lista no lo son', () => {
+    assert.equal(productoFueraDeCatalogo({ existe: false, cproducto: 'E' }), true);
+    assert.equal(productoFueraDeCatalogo({ cproducto: 'PRO1', cramo: 18 }), false);
+    assert.equal(productoFueraDeCatalogo([{ cproducto: 'PRO1', cramo: 18 }]), false);
+    assert.equal(productoFueraDeCatalogo(null), false);
   });
 });

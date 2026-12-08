@@ -8,6 +8,7 @@ import {
   listaDe,
   PRODUCTO_VACIO,
   productoDeFila,
+  productoFueraDeCatalogo,
   validarProducto,
   type ProductoForm as ProductoFormDatos,
 } from '@/lib/configurador-fase2';
@@ -61,17 +62,20 @@ export function ProductoForm({
   const [motivo, setMotivo] = useState('');
   const [ramos, setRamos] = useState<Array<{ cramo: number; xdescripcion: string }>>([]);
   const [porConfirmar, setPorConfirmar] = useState<string[] | null>(null);
+  // El código del plan no está en maproductos (lo normal en Sis2000): aviso informativo, no error.
+  const [fueraDeCatalogo, setFueraDeCatalogo] = useState(false);
 
   const cargar = useCallback(() => {
     if (nuevo || !cproducto) return;
     setCargando(true);
     setError(null);
+    setFueraDeCatalogo(false);
     api
       .leerSis2000ProductoConfigurador(cproducto)
       .then((r) => {
-        const fila = filaDelRamo(r, cramo);
+        const fila = productoFueraDeCatalogo(r) ? null : filaDelRamo(r, cramo);
         if (!fila) {
-          setError(entenderError(new Error(`El producto ${cproducto} no existe en el ramo ${cramo ?? ''}.`), { titulo: 'No se encontró el producto' }));
+          setFueraDeCatalogo(true);
           return;
         }
         setForm(productoDeFila(fila));
@@ -154,6 +158,18 @@ export function ProductoForm({
       {etiqueta}
     </label>
   );
+
+  if (fueraDeCatalogo && !nuevo) {
+    return (
+      <SectionPanel title={`Producto ${cproducto ?? ''}`} description="Código de producto que usa el plan." icon={Package}>
+        <Alert variant="info" className="text-xs">
+          Este plan usa el código de producto «{cproducto}», que no está en el catálogo de productos de Sis2000
+          {cramo ? ` del ramo ${cramo}` : ''}. Es normal: en Sis2000 la mayoría de los planes usa un código propio. No hay
+          ficha de producto que editar; el resto del plan se edita igual.
+        </Alert>
+      </SectionPanel>
+    );
+  }
 
   return (
     <SectionPanel

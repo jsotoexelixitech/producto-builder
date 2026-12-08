@@ -1,7 +1,7 @@
 // Configurador fase 2 «editar todo» (CONTRATO-CONFIGURADOR-FASE2): cuerpos hacia nest-api y respaldo antes de escribir.
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { BadRequestException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, NotFoundException } from '@nestjs/common';
 import { Sis2000RespaldoService } from '../src/core/respaldo/sis2000-respaldo.service';
 import { claveRespaldo, Sis2000HistorialService } from '../src/core/respaldo/sis2000-historial.service';
 import { ConfiguradorFase2Service } from '../src/core/configurador-fase2.service';
@@ -245,5 +245,28 @@ describe('configurador fase 2: respaldo antes de escribir', () => {
 
   it('clave de sección del ramo', () => {
     assert.equal(claveRespaldo.seccionRamo(28, 'DISPOSITIVOS'), '28-*:DISPOSITIVOS');
+  });
+});
+
+describe('producto del plan fuera de maproductos', () => {
+  const conLectura = (leer: (ruta: string) => Promise<unknown>) => {
+    const bridge = { isConfigured: () => true, leerConfigurador: leer } as unknown as PartnerBridgeService;
+    return new ConfiguradorFase2Service(bridge, {} as Sis2000RespaldoService, {} as Sis2000HistorialService);
+  };
+
+  it('el 404 de nest-api llega como { existe: false } y no como error (planes con código «E», «0», «1»…)', async () => {
+    const fase2 = conLectura(async () => {
+      throw new NotFoundException('No existe el producto E en maproductos.');
+    });
+    assert.deepEqual(await fase2.leerProducto(' E '), { existe: false, cproducto: 'E' });
+  });
+
+  it('los demás errores siguen saliendo y un producto que existe se devuelve tal cual', async () => {
+    const caida = conLectura(async () => {
+      throw new BadGatewayException('nest-api no responde');
+    });
+    await assert.rejects(caida.leerProducto('E'), BadGatewayException);
+    const ok = conLectura(async (ruta) => ({ cproducto: 'PRO1', cramo: 18, ruta }));
+    assert.deepEqual(await ok.leerProducto('PRO1'), { cproducto: 'PRO1', cramo: 18, ruta: 'productos/PRO1' });
   });
 });
