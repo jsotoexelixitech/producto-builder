@@ -104,6 +104,13 @@ describe('crear la empresa como cliente desde el alta', () => {
     assert.match(m.validarAltaClienteForm({ ...ok, tipo_documento: 'V' }).join(' '), /J, G o C/);
   });
 
+  it('correo, teléfono y dirección son opcionales; solo RIF y razón social obligan', async () => {
+    const m = await import('../src/lib/sis2000-proveedores.ts');
+    const minimo = { ...m.ALTA_CLIENTE_VACIA, rif: '123456789', xcliente: 'Grúas El Sol, C.A.' };
+    assert.deepEqual(m.validarAltaClienteForm(minimo), []);
+    assert.deepEqual(m.altaClienteToPayload(minimo), { tipo_documento: 'J', rif: '123456789', xcliente: 'Grúas El Sol, C.A.' });
+  });
+
   it('arma el cuerpo solo con lo que tiene valor y la respuesta queda elegible', async () => {
     const m = await import('../src/lib/sis2000-proveedores.ts');
     const f = { ...m.ALTA_CLIENTE_VACIA, rif: '123456789', xcliente: ' Grúas ', xcorreo: 'a@b.com', xtelefono: '0414-1234567', cestado: '1' };

@@ -67,7 +67,7 @@ export function gruposCompletar(familia: FamiliaRamo | null | undefined, seccion
     const propias = m.secciones.filter((s) => unicas.includes(s));
     propias.forEach((s) => usadas.add(s));
     if (propias.length) {
-      grupos.push({ id: m.id, titulo: m.id === 'tarifa' ? tituloTarifa(familia) : TITULOS[m.id], resumen: m.resumen, secciones: propias });
+      grupos.push({ id: m.id, titulo: m.id === 'tarifa' ? (propias.includes('tipos-vehiculo') ? 'Vehículo y tarifa' : tituloTarifa(familia)) : TITULOS[m.id], resumen: m.resumen, secciones: propias });
     }
   }
   const otras = unicas.filter((s) => !usadas.has(s));
@@ -192,4 +192,29 @@ export function nombreProductoDelPlan(
   const otro = mismos.find((o) => o.cramo > 0) ?? mismos[0];
   if (!otro) return `Producto ${cproducto.trim()} (no está en el catálogo)`;
   return otro.cramo > 0 ? `${otro.nombre.trim()} · registrado en ramo ${otro.cramo}` : `${otro.nombre.trim()} · sin ramo en el catálogo`;
+}
+
+/**
+ * Aviso (no bloqueante) de una cobertura sin suma asegurada máxima. El SIS no la exige: en casco la suma sale del
+ * vehículo. Solo se avisa cuando la prima saldría en 0: tasa mayor a 0 aplicada sobre una suma que no existe.
+ * Devuelve null si no hay nada que avisar.
+ */
+export function avisoSumaMaximaVacia(c: { nombre: string; sumaMax: number; modo: 'tasa' | 'prima'; tasa: number }): string | null {
+  if (c.sumaMax > 0) return null;
+  if (c.modo === 'tasa' && c.tasa > 0) {
+    return `«${c.nombre}»: sin suma asegurada máxima, la prima de referencia sale en 0 (la prima es tasa × suma). Puedes guardar así si la suma sale del vehículo o la fija otra cosa; si no, escribe la suma.`;
+  }
+  return null;
+}
+
+/**
+ * Tipo de vehículo (maplanes.ctipo) con el que se crea un plan elegido como «Automóvil» en un ramo que no es de la familia
+ * auto (p. ej. Binacional en el ramo 28): 0 = todos los tipos salvo motocicleta. Es lo que marca al plan como de
+ * vehículo (ctipo NULL = no lo es) y hace que «Completar el plan» muestre las secciones de auto. null = no mandar ctipo
+ * (ramo de auto, otro tipo de plan o plan que ya trae ctipo).
+ */
+export function ctipoInicialAutomovil(e: { automovil: boolean; personas: boolean; familia: FamiliaRamo | null; actual?: unknown }): number | null {
+  if (!e.automovil || e.personas || !e.familia || e.familia === 'auto') return null;
+  if (e.actual !== undefined && e.actual !== null && e.actual !== '') return null;
+  return 0;
 }

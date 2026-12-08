@@ -88,6 +88,8 @@ import { SIN_TASA_NI_PRIMA } from '@/lib/configurador-fase2';
 import {
   ETIQUETA_ESTADO,
   PASO_COMBO_DE_SECCION,
+  avisoSumaMaximaVacia,
+  ctipoInicialAutomovil,
   estadoGrupo,
   grupoDeSeccion,
   gruposCompletar,
@@ -1593,6 +1595,9 @@ export function Sis2000ComboPage() {
       });
       Object.assign(payload, conservados);
     }
+    // «Automóvil» en un ramo que no es de auto: ctipo 0 marca el plan como de vehículo (ver ctipoInicialAutomovil).
+    const ctipoAuto = ctipoInicialAutomovil({ automovil, personas, familia: familiaRamo, actual: payload.ctipo });
+    if (ctipoAuto !== null) payload.ctipo = ctipoAuto;
     payload.xplan = xplan.trim();
     payload.fdesde = fdesde;
     payload.fhasta = fhasta;
@@ -1709,7 +1714,7 @@ export function Sis2000ComboPage() {
         const tasa = numero(v.fila.pprima);
         const prima = numero(v.fila.mprima);
         const cc = v.cobertura.ccobertura;
-        if (!(max > 0)) falta('precios', `${n}: escribe la suma asegurada máxima, mayor a 0 (por ejemplo, 50.000).`, `p-max-${cc}`, cc);
+        // La suma máxima ya no es obligatoria (el SIS no la exige): si falta, solo se avisa (ver avisosSuma).
         if (min < 0) falta('precios', `${n}: la suma mínima no puede ser negativa (déjala en 0).`, `p-min-${cc}`, cc);
         else if (max > 0 && min > max) {
           falta(
@@ -1731,7 +1736,7 @@ export function Sis2000ComboPage() {
         }
       }
       const basica = incluidas.find((v) => v.cobertura.ccobertura === '1');
-      if (basica) {
+      if (basica && numero(basica.fila.msumamax) > 0) {
         const maxBasica = numero(basica.fila.msumamax);
         for (const v of incluidas) {
           if (v === basica || v.obligatoria || v.calculada) continue;
@@ -2318,6 +2323,21 @@ export function Sis2000ComboPage() {
           return orig && Number(orig.pprima ?? 0) > 0 && Number(orig.mprima ?? 0) > 0;
         })
         .map((v) => `«${nombreCob(v)}» tenía tasa y prima fija a la vez; se guardará solo ${v.fila.modo === 'tasa' ? 'la tasa' : 'la prima fija'}.`)
+    : [];
+
+  /** Coberturas sin suma máxima: no bloquean; avisan cuando la prima saldría en 0 (tasa × suma). */
+  const avisosSuma = !personas
+    ? incluidas
+        .filter((v) => !v.calculada)
+        .map((v) =>
+          avisoSumaMaximaVacia({
+            nombre: nombreCob(v),
+            sumaMax: numero(v.fila.msumamax),
+            modo: v.fila.modo === 'tasa' ? 'tasa' : 'prima',
+            tasa: numero(v.fila.pprima),
+          }),
+        )
+        .filter((a): a is string => !!a)
     : [];
 
   /** Cambios frente al plan leído (modo edición), en palabras. */
@@ -3395,8 +3415,8 @@ export function Sis2000ComboPage() {
                         />
                       </FormField>
                       <FormField
-                        label="Suma asegurada máxima *"
-                        hint="Lo más que se puede asegurar. Debe ser mayor a 0."
+                        label="Suma asegurada máxima"
+                        hint="Lo más que se puede asegurar. Opcional: en casco la suma sale del vehículo; si la prima es tasa × suma y la dejas vacía, la prima sale en 0."
                         tooltip={'Lo más que se puede asegurar en esta cobertura con este plan. Con tasa, la prima se calcula sobre la suma que elija el asegurado; con prima fija, la suma no cambia la prima. Ejemplo: 50.000.\nEn Sis2000: maplantar.msumamax'}
                       >
                         <div className="flex items-center gap-1">
@@ -3410,8 +3430,7 @@ export function Sis2000ComboPage() {
                             aria-label={`Suma máxima de ${nombreCob(v)}`}
                             value={f.msumamax}
                             onChange={(e) => cambiarFila(cc, { msumamax: e.target.value })}
-                            className={cn(marcarError(!(numero(f.msumamax) > 0)))}
-                          />
+                                                      />
                           <button
                             type="button"
                             className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
@@ -4166,10 +4185,10 @@ export function Sis2000ComboPage() {
           </div>
         )}
 
-        {[...avisosPersonas, ...avisosCosas].length > 0 && (
+        {[...avisosPersonas, ...avisosCosas, ...avisosSuma].length > 0 && (
           <Alert variant="warning" className="mt-4">
             <ul className="list-disc space-y-0.5 pl-5">
-              {[...avisosPersonas, ...avisosCosas].map((a) => (
+              {[...avisosPersonas, ...avisosCosas, ...avisosSuma].map((a) => (
                 <li key={`rev-${a}`}>{a}</li>
               ))}
             </ul>

@@ -716,8 +716,11 @@ export class PartnerBridgeService {
   }
 
   /** GET ramos/:cramo → { cramo, xdescripcion_l, familia, secciones }. */
-  async leerSis2000Ramo(cramo: number): Promise<Record<string, unknown>> {
-    const body = await this.request<NestEnvelope<Record<string, unknown>>>('GET', `/api/v1/configurador/ramos/${cramo}`);
+  async leerSis2000Ramo(cramo: number, cplan?: string): Promise<Record<string, unknown>> {
+    // Con cplan, nest-api suma las secciones de vehículo si el plan es de vehículo aunque el ramo no sea de auto.
+    const plan = (cplan ?? '').trim();
+    const query = /^[A-Za-z0-9_-]{1,6}$/.test(plan) ? `?cplan=${encodeURIComponent(plan)}` : '';
+    const body = await this.request<NestEnvelope<Record<string, unknown>>>('GET', `/api/v1/configurador/ramos/${cramo}${query}`);
     if (!body.data || !Array.isArray(body.data.secciones)) {
       throw new BadGatewayException('nest-api no devolvió las secciones del ramo.');
     }

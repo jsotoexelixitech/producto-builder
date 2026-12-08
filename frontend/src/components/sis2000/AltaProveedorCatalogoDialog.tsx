@@ -291,13 +291,15 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
               <Label htmlFor="cli-nombre">Razón social</Label>
               <Input id="cli-nombre" maxLength={250} value={formCli.xcliente} onChange={(e) => setFormCli((f) => ({ ...f, xcliente: e.target.value }))} />
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <details className="rounded-md border border-border px-3 py-2" data-testid="cliente-mas-datos">
+              <summary className="cursor-pointer text-sm font-semibold">Más datos (opcional)</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <div>
                 <Label htmlFor="cli-correo">Correo</Label>
                 <Input id="cli-correo" type="email" maxLength={100} value={formCli.xcorreo} onChange={(e) => setFormCli((f) => ({ ...f, xcorreo: e.target.value }))} />
               </div>
               <div>
-                <Label htmlFor="cli-tel">Teléfono (10 u 11 dígitos)</Label>
+                <Label htmlFor="cli-tel">Teléfono (10 u 11 dígitos, si lo indicas)</Label>
                 <Input id="cli-tel" inputMode="tel" maxLength={14} value={formCli.xtelefono} onChange={(e) => setFormCli((f) => ({ ...f, xtelefono: e.target.value }))} />
               </div>
               <div>
@@ -329,10 +331,11 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
                 </select>
               </div>
             </div>
-            <div>
+            <div className="mt-2">
               <Label htmlFor="cli-dir">Dirección</Label>
               <Input id="cli-dir" maxLength={250} value={formCli.xdireccion} onChange={(e) => setFormCli((f) => ({ ...f, xdireccion: e.target.value }))} />
             </div>
+            </details>
             {intentoCli && faltanCli.length > 0 && (
               <ul className="list-disc pl-4 text-red-600">
                 {faltanCli.map((t) => (

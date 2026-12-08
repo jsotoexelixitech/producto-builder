@@ -623,9 +623,9 @@ export class CoreService implements OnModuleInit {
   // ── Configurador fase 1 (CONTRATO-CONFIGURADOR-AUTO): proxies 1:1; escrituras con respaldo previo ──
 
   /** { cramo, xdescripcion_l, familia, secciones }: las secciones de la ficha del plan salen de aquí. */
-  async leerSis2000Ramo(cramo: string) {
+  async leerSis2000Ramo(cramo: string, cplan?: string) {
     this.assertPartnerConfigured();
-    return this.partnerBridge.leerSis2000Ramo(this.ramoValido(cramo));
+    return this.partnerBridge.leerSis2000Ramo(this.ramoValido(cramo), cplan);
   }
 
   async editarSis2000DetalleTarifa(

@@ -255,10 +255,10 @@ export function validarAltaClienteForm(f: AltaClienteForm): string[] {
   if (!nombre) e.push('Escribe la razón social.');
   else if (nombre.length > 250) e.push('La razón social no puede pasar de 250 caracteres.');
   const correo = f.xcorreo.trim();
-  if (!correo) e.push('Escribe el correo de la empresa.');
-  else if (correo.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) e.push('El correo no es válido.');
+  // Correo, teléfono, estado, ciudad y dirección son opcionales (el SP solo los graba si vienen); si vienen, se validan.
+  if (correo && (correo.length > 100 || !/^[^s@]+@[^s@]+.[^s@]+$/.test(correo))) e.push('El correo no es válido.');
   const tel = f.xtelefono.replace(/\D/g, '');
-  if (tel.length < 10 || tel.length > 11) e.push('El teléfono debe tener 10 u 11 dígitos.');
+  if (tel && (tel.length < 10 || tel.length > 11)) e.push('El teléfono debe tener 10 u 11 dígitos.');
   if (f.xdireccion.trim().length > 250) e.push('La dirección no puede pasar de 250 caracteres.');
   return e;
 }
@@ -269,9 +269,10 @@ export function altaClienteToPayload(f: AltaClienteForm): Record<string, unknown
     tipo_documento: f.tipo_documento,
     rif: f.rif.replace(/\D/g, ''),
     xcliente: f.xcliente.trim(),
-    xcorreo: f.xcorreo.trim(),
-    xtelefono: f.xtelefono.replace(/\D/g, ''),
   };
+  if (f.xcorreo.trim()) p.xcorreo = f.xcorreo.trim();
+  const tel = f.xtelefono.replace(/\D/g, '');
+  if (tel) p.xtelefono = tel;
   if (f.cestado) p.cestado = Number(f.cestado);
   if (f.cciudad) p.cciudad = Number(f.cciudad);
   if (f.xdireccion.trim()) p.xdireccion = f.xdireccion.trim();

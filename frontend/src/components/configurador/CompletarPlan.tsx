@@ -35,18 +35,20 @@ export function usePlanCompletar(cramo: number, planId: string | null) {
   /** Lo guardado desde los paneles de completar (no por el propio combo): guardar el combo otra vez lo pisaría. */
   const [cambiosPaneles, setCambiosPaneles] = useState(0);
 
+  /** Código del plan (planId = «cramo-cplan»): con él nest-api suma las secciones de vehículo de un plan de auto en un ramo que no lo es. */
+  const cplanRamo = planId ? planId.split('-').slice(1).join('-') : '';
   const cargarRamo = useCallback(() => {
     if (!(cramo > 0)) return;
     setErrorRamo(null);
     let vigente = true;
     api
-      .leerSis2000Ramo(cramo)
+      .leerSis2000Ramo(cramo, cplanRamo)
       .then((r) => vigente && setRamo(normalizarRamo(r ?? {})))
       .catch((e) => vigente && setErrorRamo(entenderError(e, { titulo: 'No se pudieron leer las secciones del ramo' })));
     return () => {
       vigente = false;
     };
-  }, [cramo]);
+  }, [cramo, cplanRamo]);
 
   useEffect(() => {
     setRamo(null);
@@ -85,7 +87,9 @@ export function usePlanCompletar(cramo: number, planId: string | null) {
   const recargar = useCallback(() => {
     setCambios((n) => n + 1);
     cargarPlan();
-  }, [cargarPlan]);
+    // El tipo del plan (ctipo) puede haber cambiado: las secciones de vehículo dependen de él.
+    cargarRamo();
+  }, [cargarPlan, cargarRamo]);
 
   /** Tras guardar en cualquier panel de completar. */
   const alCambiar = useCallback(() => {

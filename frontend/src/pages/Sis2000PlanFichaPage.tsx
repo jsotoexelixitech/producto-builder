@@ -58,10 +58,10 @@ export function Sis2000PlanFichaPage() {
     if (!(cramo > 0)) return;
     setErrorRamo(null);
     api
-      .leerSis2000Ramo(cramo)
+      .leerSis2000Ramo(cramo, id.split('-').slice(1).join('-'))
       .then((r) => setRamo(normalizarRamo(r)))
       .catch((e) => setErrorRamo(entenderError(e, { titulo: 'No se pudieron leer las secciones del ramo' })));
-  }, [cramo]);
+  }, [cramo, id]);
 
   useEffect(() => {
     cargarPlan();

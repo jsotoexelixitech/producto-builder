@@ -592,8 +592,11 @@ export const api = {
 
   // ── Configurador fase 1 (contrato CONTRATO-CONFIGURADOR-AUTO): ramo, deducibles, comisiones, auto, revisión ──
   /** { cramo, xdescripcion_l, familia, secciones }: las secciones de la ficha del plan. */
-  leerSis2000Ramo: (cramo: number) =>
-    request<Record<string, unknown>>(`/core/sis2000/ramos/${encodeURIComponent(String(cramo))}`),
+  /** Con cplan, nest-api suma las secciones de vehículo si el plan es de vehículo (aunque el ramo no sea de auto). */
+  leerSis2000Ramo: (cramo: number, cplan?: string) =>
+    request<Record<string, unknown>>(
+      `/core/sis2000/ramos/${encodeURIComponent(String(cramo))}${cplan?.trim() ? `?cplan=${encodeURIComponent(cplan.trim())}` : ''}`,
+    ),
   /** PATCH de una tasa con vigencia: montos, deducible, cerrar vigencia (fhasta) o inactivar (iestado 'I'). */
   editarSis2000DetalleTarifa: (cramo: number, ccober: string, ctarifa: string, fdesde: string, body: Record<string, unknown>) =>
     request<Record<string, unknown>>(

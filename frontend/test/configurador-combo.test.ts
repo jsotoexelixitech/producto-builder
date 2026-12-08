@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ETIQUETA_ESTADO, estadoGrupo, grupoDeSeccion, gruposCompletar, nombreProductoDelPlan, parentescosDelPlan, textoEdades,
+  ETIQUETA_ESTADO, avisoSumaMaximaVacia, ctipoInicialAutomovil, estadoGrupo, grupoDeSeccion, gruposCompletar, nombreProductoDelPlan, parentescosDelPlan, textoEdades,
 } from '../src/lib/configurador-combo.ts';
 import { SECCION_INFO, infoSeccion } from '../src/lib/configurador.ts';
 
@@ -176,5 +176,38 @@ describe('nombre del producto de un plan', () => {
   });
   it('registrado sin ramo', () => {
     assert.equal(nombreProductoDelPlan([{ cproducto: '7', cramo: 0, nombre: 'Suelto' }], '7', 25), 'Suelto · sin ramo en el catálogo');
+  });
+});
+
+describe('suma asegurada máxima: aviso, no bloqueo', () => {
+  it('avisa que la prima sale en 0 solo si la prima es tasa y no hay suma', () => {
+    const a = avisoSumaMaximaVacia({ nombre: 'RC exceso', sumaMax: 0, modo: 'tasa', tasa: 0.5 });
+    assert.match(a ?? '', /sin suma asegurada máxima, la prima de referencia sale en 0/);
+    assert.match(a ?? '', /«RC exceso»/);
+  });
+  it('no avisa con suma, con prima fija o sin tasa (casco: la suma sale del vehículo)', () => {
+    assert.equal(avisoSumaMaximaVacia({ nombre: 'X', sumaMax: 1000, modo: 'tasa', tasa: 0.5 }), null);
+    assert.equal(avisoSumaMaximaVacia({ nombre: 'X', sumaMax: 0, modo: 'prima', tasa: 0 }), null);
+    assert.equal(avisoSumaMaximaVacia({ nombre: 'X', sumaMax: 0, modo: 'tasa', tasa: 0 }), null);
+  });
+});
+
+describe('plan «Automóvil» en un ramo que no es de auto', () => {
+  it('manda ctipo 0 para marcarlo como de vehículo', () => {
+    assert.equal(ctipoInicialAutomovil({ automovil: true, personas: false, familia: 'patrimonial' }), 0);
+  });
+  it('no lo manda en ramo auto, sin elegir Automóvil, en personas, sin familia conocida o si ya trae ctipo', () => {
+    assert.equal(ctipoInicialAutomovil({ automovil: true, personas: false, familia: 'auto' }), null);
+    assert.equal(ctipoInicialAutomovil({ automovil: false, personas: false, familia: 'patrimonial' }), null);
+    assert.equal(ctipoInicialAutomovil({ automovil: true, personas: true, familia: 'personas' }), null);
+    assert.equal(ctipoInicialAutomovil({ automovil: true, personas: false, familia: null }), null);
+    assert.equal(ctipoInicialAutomovil({ automovil: true, personas: false, familia: 'patrimonial', actual: 99 }), null);
+  });
+  it('con las secciones que devuelve nest-api para un plan de vehículo salen los pasos de vehículo', () => {
+    const secciones = [...PATRIMONIAL.slice(0, -1), 'tipos-vehiculo', 'tipos-uso', 'tarifas-exceso', 'tasas-antiguedad', 'revision'];
+    const g = gruposCompletar('patrimonial', secciones);
+    const tarifa = g.find((x) => x.id === 'tarifa');
+    assert.ok(tarifa);
+    for (const s of ['tipos-vehiculo', 'tipos-uso', 'tarifas-exceso', 'tasas-antiguedad']) assert.ok(tarifa.secciones.includes(s), s);
   });
 });

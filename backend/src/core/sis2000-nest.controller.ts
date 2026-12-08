@@ -48,8 +48,8 @@ export class Sis2000NestController {
 
   /** { cramo, xdescripcion_l, familia, secciones }: qué secciones lleva la ficha de los planes del ramo. */
   @Get('ramos/:cramo')
-  leerRamo(@Param() params: Sis2000RamoParamDto) {
-    return this.coreService.leerSis2000Ramo(String(params.cramo));
+  leerRamo(@Param() params: Sis2000RamoParamDto, @Query('cplan') cplan?: string) {
+    return this.coreService.leerSis2000Ramo(String(params.cramo), cplan);
   }
 
   // ── Auto: tipo y uso del vehículo (por ramo: afecta a todos los planes del ramo) ──
