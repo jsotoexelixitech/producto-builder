@@ -28,8 +28,8 @@ export function Alert({
 }) {
   const Icon = icons[variant];
   return (
-    <div className={cn('alert-banner', styles[variant], className)}>
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+    <div role={variant === 'warning' ? 'alert' : 'status'} className={cn('alert-banner', styles[variant], className)}>
+      <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="flex-1">{children}</div>
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, HelpCircle, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { textoFaltan } from '@/lib/configurador-ux';
 import { useAyudas } from '@/components/ayudas/AyudasProvider';
 
 // Piezas del asistente por pasos del configurador (Combos de coberturas y edición de planes).
@@ -140,11 +141,25 @@ export function NavegacionPasos({
   accionFinal?: ReactNode;
 }) {
   const ultimo = actual >= total - 1;
+  const alerta = useRef<HTMLDivElement>(null);
+  // Si lo que falta no apunta a un campo, el foco va al aviso para que se lea y se corrija desde ahí.
+  const sinCampo = mostrarFaltan && faltan.length > 0 && !(onIrCampo && faltan[0]?.campo);
+  useEffect(() => {
+    if (sinCampo) alerta.current?.focus({ preventScroll: false });
+  }, [sinCampo, faltan.length]);
   return (
-    <div data-nav-pasos className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+    <div data-nav-pasos className="cb-nav-pasos mt-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
       {mostrarFaltan && faltan.length > 0 && (
-        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="alert">
-          <p className="font-bold">Para seguir te falta:</p>
+        <div
+          ref={alerta}
+          tabIndex={-1}
+          className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          role="alert"
+        >
+          <p className="font-bold">
+            {textoFaltan(faltan.length)}
+            {onIrCampo ? '. Pulsa un dato para ir a corregirlo:' : ':'}
+          </p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {faltan.map((f, i) => (
               <li key={`${i}-${f.texto}`}>

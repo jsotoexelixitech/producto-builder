@@ -112,7 +112,7 @@ export function AlertaError({
   const tecnico = typeof error !== 'string' && (e.detalle.status !== undefined || e.detalle.endpoint || e.detalle.crudo);
   return (
     <div role="alert" className={cn('alert-banner border-red-200 bg-red-50 text-red-800', className)}>
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+      <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1 text-sm">
         {(titulo ?? e.titulo) && <p className="font-semibold">{titulo ?? e.titulo}</p>}
         <p>{e.mensaje}</p>

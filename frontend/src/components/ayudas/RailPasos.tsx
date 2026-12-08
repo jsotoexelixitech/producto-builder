@@ -2,6 +2,7 @@ import { Check, Lock } from 'lucide-react';
 import type { EstadoPaso } from '@/components/sis2000/AsistentePasos';
 import type { PasoAsistente } from '@/components/sis2000/AsistentePasos';
 import { cn } from '@/lib/utils';
+import { destinoRail } from '@/lib/configurador-ux';
 
 /**
  * Pasos del asistente en vista moderna: dos grupos («Crear el plan» y «Completar»), nombre completo, estado con
@@ -31,8 +32,19 @@ export function RailPasos({
   ].filter((g) => g.hasta > g.desde);
   const hayBloqueados = pasos.some((_, i) => i >= corte && estado(i) === 'bloqueado');
 
+  /** Flechas, Inicio y Fin mueven el foco entre los pasos habilitados (los bloqueados se saltan). */
+  function alTeclear(e: React.KeyboardEvent<HTMLElement>) {
+    const botones = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-paso-rail]'));
+    const desde = botones.findIndex((b) => b === document.activeElement);
+    if (desde < 0) return;
+    const destino = destinoRail(botones.map((b) => !b.disabled), desde, e.key);
+    if (destino < 0) return;
+    e.preventDefault();
+    botones[destino]?.focus();
+  }
+
   return (
-    <nav aria-label="Pasos" className="cb-rail">
+    <nav aria-label="Pasos del plan" className="cb-rail" onKeyDown={alTeclear}>
       <div className="cb-rail-avance">
         <span>
           Paso {actual + 1} de {pasos.length}
@@ -53,6 +65,7 @@ export function RailPasos({
                 <li key={p.id} data-estado={e}>
                   <button
                     type="button"
+                    data-paso-rail={i}
                     onClick={() => onIr(i)}
                     disabled={e === 'bloqueado'}
                     aria-current={e === 'actual' ? 'step' : undefined}
