@@ -81,6 +81,7 @@ import {
 } from '@/components/sis2000/AsistentePasos';
 import { formatoMonto2 } from '@/lib/sis2000-tramos';
 import { normalizarRamo, SECCION_DE_PASO_COMBO, type FamiliaRamo } from '@/lib/configurador';
+import { anuncioPaso, montoVE, normalizarDensidad, type DensidadTabla } from '@/lib/configurador-ux';
 import { AyudaPaso, LineaEstadoPaso } from '@/components/configurador/AyudaPaso';
 import { SIN_TASA_NI_PRIMA } from '@/lib/configurador-fase2';
 import {
@@ -761,6 +762,16 @@ export function Sis2000ComboPage() {
   const [mostrarInactivas, setMostrarInactivas] = useState(false);
   const [soloMarcadas, setSoloMarcadas] = useState(false);
   const [search, setSearch] = useState('');
+  /** Densidad de la tabla de coberturas (solo vista Moderna); se recuerda en este navegador. */
+  const [densidad, setDensidad] = useState<DensidadTabla>(() => {
+    try {
+      return normalizarDensidad(window.localStorage.getItem('ipb:densidad-coberturas'));
+    } catch {
+      return 'comoda';
+    }
+  });
+  /** Texto para lectores de pantalla al cambiar de paso. */
+  const [anuncio, setAnuncio] = useState('');
   const [recarga, setRecarga] = useState(0);
   /** Sube con cada carga del ramo: las respuestas de una carga anterior se descartan. */
   const generacion = useRef(0);
@@ -1812,6 +1823,18 @@ export function Sis2000ComboPage() {
     setPaso(destino);
     setAvisoPaso(null);
     arriba.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const lista = [...PASOS, ...pasosCompletar];
+    setAnuncio(anuncioPaso(destino, lista.length, lista[destino]?.titulo ?? ''));
+    // El foco pasa al contenido del paso nuevo para que el teclado y el lector sigan desde ahí.
+    window.setTimeout(() => {
+      const bloque =
+        destino < PASOS.length
+          ? document.querySelector<HTMLElement>(`[data-paso="${destino}"]`)
+          : document.querySelector<HTMLElement>(`[data-grupo="${gruposPlan[destino - PASOS.length]?.id}"]`);
+      if (!bloque) return;
+      bloque.setAttribute('tabindex', '-1');
+      bloque.focus({ preventScroll: true });
+    }, 60);
   }
 
   /** Desde la revisión: al paso del combo o al paso de completar donde se corrige la sección. */
@@ -1832,6 +1855,9 @@ export function Sis2000ComboPage() {
       if (paso === PASOS.findIndex((p) => p.id === 'datos') || paso === PASOS.findIndex((p) => p.id === 'precios')) {
         setIntentoCrear(true);
       }
+      // Lleva el foco al primer dato que falta (si apunta a un campo).
+      const primerCampo = faltasDe(paso).find((f) => f.campo)?.campo;
+      if (primerCampo) window.setTimeout(() => irACampoDelPaso(primerCampo), 0);
       return;
     }
     irAPaso(paso + 1);
@@ -1853,6 +1879,8 @@ export function Sis2000ComboPage() {
       const primero = PASOS.findIndex((p) => p.id === faltas[0].paso);
       if (primero >= 0 && primero !== paso) irAPaso(primero);
       setAvisoPaso(primero >= 0 ? primero : paso);
+      const campo = faltas[0]?.campo;
+      if (campo) window.setTimeout(() => irACampoDelPaso(campo), 120);
       return;
     }
     setConfirmando(true);
@@ -2873,7 +2901,7 @@ export function Sis2000ComboPage() {
         >
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <div className="w-full max-w-sm">
-              <Input placeholder="Buscar por nombre…" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <Input aria-label="Buscar cobertura por nombre" placeholder="Buscar por nombre…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
             <label className={ETIQUETA_OPCION}>
               <input
@@ -2893,6 +2921,27 @@ export function Sis2000ComboPage() {
               />
               Mostrar inactivas{inactivas ? ` (${inactivas})` : ''}
             </label>
+            {ayudasActivas && (
+              <div role="group" aria-label="Densidad de la tabla" className="cb-densidad">
+                {(['comoda', 'compacta'] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={densidad === d}
+                    onClick={() => {
+                      setDensidad(d);
+                      try {
+                        window.localStorage.setItem('ipb:densidad-coberturas', d);
+                      } catch {
+                        // Sin almacenamiento: se aplica igual en esta sesión.
+                      }
+                    }}
+                  >
+                    {d === 'comoda' ? 'Cómoda' : 'Compacta'}
+                  </button>
+                ))}
+              </div>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -2936,7 +2985,7 @@ export function Sis2000ComboPage() {
               </p>
               <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
                 <div
-                  className="h-full rounded-full bg-indigo-500 transition-all"
+                  className="h-full rounded-full bg-indigo-500 transition-[width]"
                   style={{ width: `${totalTarifas ? (tarifasListas / totalTarifas) * 100 : 0}%` }}
                 />
               </div>
@@ -2949,7 +2998,9 @@ export function Sis2000ComboPage() {
             onReintentar={recargar}
             reintentando={cargandoCoberturas}
           />
-          {cargandoCoberturas && <div className="h-48 animate-pulse rounded-2xl bg-muted/60" />}
+          {cargandoCoberturas && (
+            <CargandoModerna texto="Leyendo las coberturas del ramo…" clasica={<div className="h-48 animate-pulse rounded-2xl bg-muted/60" />} />
+          )}
 
           {!cargandoCoberturas && !errorCoberturas && catalogo && vistas.length === 0 && (
             <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
@@ -2958,15 +3009,19 @@ export function Sis2000ComboPage() {
           )}
 
           {!cargandoCoberturas && !errorCoberturas && vistas.length > 0 && (
-            <div id="combo-tabla-coberturas" tabIndex={-1} className="tabla-cabecera-fija rounded-xl border border-border/60">
+            <div
+              id="combo-tabla-coberturas"
+              tabIndex={-1}
+              className={cn('tabla-cabecera-fija rounded-xl border border-border/60', ayudasActivas && densidad === 'compacta' && 'cb-compacta')}
+            >
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border/50 bg-muted/30 text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="w-12 px-3 py-2">
+                    <th scope="col" className="w-12 px-3 py-2">
                       <span className="sr-only">Incluir</span>
                     </th>
-                    <th className="px-3 py-2">Cobertura</th>
-                    <th className="px-3 py-2">
+                    <th scope="col" className="px-3 py-2">Cobertura</th>
+                    <th scope="col" className="px-3 py-2">
                       <span className="inline-flex items-center gap-1">
                         {personas ? 'Obligatoria en el plan' : 'Tipo'}
                         <InfoTip
@@ -2978,7 +3033,7 @@ export function Sis2000ComboPage() {
                         />
                       </span>
                     </th>
-                    <th className="w-px whitespace-nowrap px-3 py-2">
+                    <th scope="col" className="w-px whitespace-nowrap px-3 py-2">
                       <span className="sr-only">Ver o editar</span>
                     </th>
                   </tr>
@@ -3107,9 +3162,9 @@ export function Sis2000ComboPage() {
               <table className="w-full text-left">
                 <thead>
                   <tr>
-                    <th className="pr-3">Cobertura</th>
-                    <th className="pr-3">ccobertura</th>
-                    <th className="pr-3">ctarifa</th>
+                    <th scope="col" className="pr-3">Cobertura</th>
+                    <th scope="col" className="pr-3">ccobertura</th>
+                    <th scope="col" className="pr-3">ctarifa</th>
                     <th>Nombre de tarifa</th>
                   </tr>
                 </thead>
@@ -3396,9 +3451,9 @@ export function Sis2000ComboPage() {
               <table id="combo-edades-conservadas" className="w-full text-left text-sm">
                 <thead className="border-b border-border/50 bg-muted/30 text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2">Parentesco</th>
-                    <th className="px-3 py-2">Sexo</th>
-                    <th className="px-3 py-2">Edad de entrada</th>
+                    <th scope="col" className="px-3 py-2">Parentesco</th>
+                    <th scope="col" className="px-3 py-2">Sexo</th>
+                    <th scope="col" className="px-3 py-2">Edad de entrada</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -4192,26 +4247,26 @@ export function Sis2000ComboPage() {
             <table className="w-full text-xs">
               <thead className="bg-muted/50 text-left">
                 <tr>
-                  <th className="p-2">Cobertura</th>
-                  <th className="p-2 text-right">Suma asegurada</th>
-                  <th className="p-2 text-right">Prima</th>
-                  <th className="p-2 text-right">Comisión</th>
+                  <th scope="col" className="p-2">Cobertura</th>
+                  <th scope="col" className="p-2 text-right">Suma asegurada</th>
+                  <th scope="col" className="p-2 text-right">Prima</th>
+                  <th scope="col" className="p-2 text-right">Comisión</th>
                 </tr>
               </thead>
               <tbody>
                 {cotizacion.map((r, i) => (
                   <tr key={`${String(r.ccober)}-${i}`} className="border-t border-border/50">
                     <td className="p-2">{texto(r.xcobertura) || texto(r.ccober)}</td>
-                    <td className="p-2 text-right">{Number(r.msumaasegext ?? 0).toLocaleString('es-VE')}</td>
-                    <td className="p-2 text-right">{Number(r.mprimaext ?? 0).toLocaleString('es-VE')}</td>
-                    <td className="p-2 text-right">{Number(r.mcomisionext ?? 0).toLocaleString('es-VE')}</td>
+                    <td className="p-2 text-right tabular-nums">{montoVE(r.msumaasegext ?? 0)}</td>
+                    <td className="p-2 text-right tabular-nums">{montoVE(r.mprimaext ?? 0)}</td>
+                    <td className="p-2 text-right tabular-nums">{montoVE(r.mcomisionext ?? 0)}</td>
                   </tr>
                 ))}
                 <tr className="border-t border-border font-semibold">
                   <td className="p-2">Total ({cmoneda})</td>
                   <td className="p-2" />
-                  <td className="p-2 text-right">{totalCotizacion('mprimaext').toLocaleString('es-VE')}</td>
-                  <td className="p-2 text-right">{totalCotizacion('mcomisionext').toLocaleString('es-VE')}</td>
+                  <td className="p-2 text-right tabular-nums">{montoVE(totalCotizacion('mprimaext'))}</td>
+                  <td className="p-2 text-right tabular-nums">{montoVE(totalCotizacion('mcomisionext'))}</td>
                 </tr>
               </tbody>
             </table>
@@ -4298,6 +4353,9 @@ export function Sis2000ComboPage() {
   return (
     <AppShell title={modoEdicion ? 'Editar plan' : 'Combos de coberturas'} maxWidth={ayudasActivas ? '1680' : undefined}>
       <div ref={arriba} className="scroll-mt-4" />
+      <p className="sr-only" role="status" aria-live="polite">
+        {anuncio}
+      </p>
       {encabezado}
 
       {borradorRestaurado && !planGuardado && (

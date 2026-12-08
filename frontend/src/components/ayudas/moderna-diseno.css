@@ -9,3 +9,43 @@
 @media (max-width: 480px) {
   .ui-moderna .cb-main :is(button, [role='tab']) { min-height: 2.75rem; }
 }
+
+/* ---- Pasada de UX 8-dic: barra de acciones fija, densidad de tablas y foco ---- */
+/* Barra «Atrás / Siguiente / Guardar» siempre a la vista: queda pegada abajo mientras se recorre el paso. */
+body.lm-moderna .cb-main .cb-nav-pasos {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-top: 1.25rem;
+  border-color: #e3e5ec;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -8px 18px -12px rgba(9, 17, 51, 0.28);
+  backdrop-filter: blur(6px);
+}
+body.lm-moderna .cb-main .cb-nav-pasos :is(button, a) { min-height: 2.75rem; }
+/* El foco que salta a un campo no queda tapado por la barra fija. */
+body.lm-moderna .cb-main :is(input, select, textarea, button, [tabindex]) { scroll-margin-bottom: 7rem; }
+/* El contenedor del paso recibe el foco al cambiar de paso: sin anillo, el contenido interactivo sí lo conserva. */
+body.lm-moderna .cb-main :is([data-paso], [data-grupo]):focus { outline: none; }
+
+/* Densidad de la tabla de coberturas: cómoda (por defecto) o compacta. */
+.cb-densidad { display: inline-flex; border: 1px solid #e3e5ec; border-radius: 0.5rem; background: #fff; overflow: hidden; }
+.cb-densidad button {
+  min-height: 2.75rem; padding: 0 0.875rem; font-size: 0.75rem; font-weight: 600; color: #5e6275;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.cb-densidad button[aria-pressed='true'] { background: #0f1a5a; color: #fff; }
+.cb-densidad button:focus-visible { outline: 2px solid #2e6dbf; outline-offset: -2px; }
+.cb-compacta :is(th, td) { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+.cb-compacta td { font-size: 0.8125rem; line-height: 1.25rem; }
+.cb-compacta table :is(input, select) { min-height: 2.25rem; }
+
+/* Números alineados en tablas y resúmenes. */
+body.lm-moderna .cb-main table td, body.lm-moderna .cb-tuplan { font-variant-numeric: tabular-nums; }
+
+/* Texto atenuado con contraste AA sobre blanco (#5E6275). */
+body.lm-moderna .cb-main :is(.text-muted-foreground, .text-slate-400, .text-slate-500) { color: #5e6275; }
+
+@media (prefers-reduced-motion: reduce) {
+  body.lm-moderna .cb-main .cb-nav-pasos, .cb-densidad button { transition: none; }
+}

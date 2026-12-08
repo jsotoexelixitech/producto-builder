@@ -76,16 +76,16 @@ export function TablaEditable({
         <table className="w-full text-left text-xs">
           <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] uppercase text-slate-500">
             <tr>
-              <th className="w-8 px-2 py-2">#</th>
+              <th scope="col" className="w-8 px-2 py-2">#</th>
               {columnas.map((c) => (
-                <th key={c.clave} className={cn('px-2 py-2', c.ancho)}>
+                <th key={c.clave} scope="col" className={cn('px-2 py-2', c.ancho)}>
                   <span className="inline-flex items-center gap-1">
                     {c.titulo}
                     {c.ayuda && <InfoTip text={c.ayuda} />}
                   </span>
                 </th>
               ))}
-              {puedeQuitar && <th className="w-10 px-2 py-2" aria-label="Quitar" />}
+              {puedeQuitar && <th scope="col" className="w-10 px-2 py-2" aria-label="Quitar" />}
             </tr>
           </thead>
           <tbody>
