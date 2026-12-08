@@ -16,6 +16,8 @@ export function RailPasos({
   estado,
   onIr,
   avance,
+  hechos,
+  total,
 }: {
   pasos: readonly PasoAsistente[];
   /** Cantidad de pasos del primer grupo («Crear el plan»). */
@@ -23,13 +25,17 @@ export function RailPasos({
   actual: number;
   estado: (indice: number) => EstadoPaso;
   onIr: (indice: number) => void;
-  /** Porcentaje de avance (el mismo que muestra el panel derecho). */
+  /** Porcentaje de avance de requisitos (el mismo que muestra el panel derecho). */
   avance: number;
+  /** Requisitos listos y totales (la misma cuenta del panel derecho). */
+  hechos: number;
+  total: number;
 }) {
   const grupos = [
     { titulo: 'Crear el plan', desde: 0, hasta: Math.min(corte, pasos.length) },
     { titulo: 'Completar el plan', desde: corte, hasta: pasos.length },
   ].filter((g) => g.hasta > g.desde);
+  const motivo = (i: number) => (i >= corte ? 'Se habilita al guardar el plan' : 'Se habilita al completar el paso anterior');
   const hayBloqueados = pasos.some((_, i) => i >= corte && estado(i) === 'bloqueado');
 
   /** Flechas, Inicio y Fin mueven el foco entre los pasos habilitados (los bloqueados se saltan). */
@@ -49,9 +55,14 @@ export function RailPasos({
         <span>
           Paso {actual + 1} de {pasos.length}
         </span>
-        <strong>{avance} %</strong>
       </div>
-      <div className="cb-rail-barra" role="progressbar" aria-valuenow={avance} aria-valuemin={0} aria-valuemax={100} aria-label="Avance del plan">
+      <p className="cb-rail-requisitos">
+        <span>
+          Requisitos listos: {hechos} de {total}
+        </span>
+        <strong>{avance} %</strong>
+      </p>
+      <div className="cb-rail-barra" role="progressbar" aria-valuenow={avance} aria-valuemin={0} aria-valuemax={100} aria-label={`Requisitos listos: ${hechos} de ${total}`}>
         <span style={{ width: `${avance}%` }} />
       </div>
       {grupos.map((g) => (
@@ -62,21 +73,22 @@ export function RailPasos({
               const i = g.desde + k;
               const e = estado(i);
               return (
-                <li key={p.id} data-estado={e}>
+                <li key={p.id} data-estado={e} title={e === 'bloqueado' ? motivo(i) : undefined}>
                   <button
                     type="button"
                     data-paso-rail={i}
                     onClick={() => onIr(i)}
                     disabled={e === 'bloqueado'}
                     aria-current={e === 'actual' ? 'step' : undefined}
-                    aria-label={`Paso ${i + 1}: ${p.titulo}${e === 'bloqueado' ? ' (bloqueado)' : e === 'hecho' ? ' (hecho)' : ''}`}
-                    title={p.titulo}
+                    aria-label={`Paso ${i + 1}: ${p.titulo}${e === 'bloqueado' ? ` (bloqueado: ${motivo(i)})` : e === 'hecho' ? ' (hecho)' : ''}`}
+                    title={e === 'bloqueado' ? motivo(i) : p.titulo}
                   >
                     <span className="cb-rail-marca" aria-hidden>
                       {e === 'hecho' ? <Check className="h-4 w-4" /> : e === 'bloqueado' ? <Lock className="h-3.5 w-3.5" /> : i + 1}
                     </span>
                     <span className="cb-rail-texto">
                       <span className="cb-rail-nombre">{p.titulo}</span>
+                      {e === 'bloqueado' && <span className="cb-rail-motivo">{motivo(i)}</span>}
                       {p.etiqueta && e !== 'bloqueado' && (
                         <span className={cn('cb-rail-etiqueta', p.tono && `cb-tono-${p.tono}`)}>{p.etiqueta}</span>
                       )}
@@ -86,7 +98,7 @@ export function RailPasos({
               );
             })}
           </ol>
-          {g.desde >= corte && hayBloqueados && <p className="cb-rail-nota">Se habilitan al guardar el plan.</p>}
+          {g.desde >= corte && hayBloqueados && <p className="cb-rail-nota">Los pasos con candado se habilitan al guardar el plan.</p>}
         </div>
       ))}
     </nav>

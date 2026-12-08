@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, HelpCircle, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -223,23 +224,47 @@ export function ComoSeUsa({ id, titulo = '¿Cómo se usa?', children }: { id: st
   // Vista moderna: plegado por defecto (se recuerda lo que la persona elija).
   const moderna = useAyudas().activas;
   const [abierto, setAbierto] = useState(() => leer(clave) ?? !moderna);
+  // Vista moderna: la guía se funde con «Ayuda de este paso» (un solo bloque). Si el paso tiene ese bloque, el texto
+  // se acomoda ahí dentro; si no (otras pantallas), queda como panel propio de siempre.
+  const marca = useRef<HTMLSpanElement>(null);
+  const [destino, setDestino] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setDestino(moderna ? (marca.current?.closest('[data-paso]')?.querySelector<HTMLElement>('[data-ap-extra]') ?? null) : null);
+  }, [moderna]);
+  if (moderna && destino) {
+    return (
+      <>
+        <span ref={marca} hidden />
+        {createPortal(
+          <div className="ap-guia">
+            <strong>{titulo}</strong>
+            <div className="space-y-2">{children}</div>
+          </div>,
+          destino,
+        )}
+      </>
+    );
+  }
   return (
-    <details
-      open={abierto}
-      onToggle={(e) => {
-        const v = (e.currentTarget as HTMLDetailsElement).open;
-        setAbierto(v);
-        guardar(clave, v);
-      }}
-      className="group mb-4 rounded-2xl border border-sky-200 bg-sky-50/70 text-sky-950"
-    >
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-bold">
-        <HelpCircle className="h-4 w-4 text-sky-600" />
-        {titulo}
-        <ChevronDown className="ml-auto h-4 w-4 text-sky-600 transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="space-y-2 px-4 pb-4 text-[0.8rem] leading-relaxed">{children}</div>
-    </details>
+    <>
+      <span ref={marca} hidden />
+      <details
+        open={abierto}
+        onToggle={(e) => {
+          const v = (e.currentTarget as HTMLDetailsElement).open;
+          setAbierto(v);
+          guardar(clave, v);
+        }}
+        className="group mb-4 rounded-2xl border border-sky-200 bg-sky-50/70 text-sky-950"
+      >
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-bold">
+          <HelpCircle className="h-4 w-4 text-sky-600" />
+          {titulo}
+          <ChevronDown className="ml-auto h-4 w-4 text-sky-600 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-2 px-4 pb-4 text-[0.8rem] leading-relaxed">{children}</div>
+      </details>
+    </>
   );
 }
 

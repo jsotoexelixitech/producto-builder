@@ -20,6 +20,7 @@ import {
   Building2,
   Car,
   Check,
+  X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { agruparProductosSis2000, type Sis2000Product } from '@/lib/sis2000-catalog';
@@ -725,6 +726,7 @@ export function Sis2000ComboPage() {
     inicio && inicio.cramo > 0 ? { cramo: inicio.cramo, filas: inicio.filas ?? {}, filasPer: inicio.filasPer ?? {} } : null,
   );
   const [borradorRestaurado] = useState(Boolean(inicio));
+  const [avisoBorradorCerrado, setAvisoBorradorCerrado] = useState(false);
   /** true al pedir «Empezar de cero»: ya no se vuelve a guardar el borrador. */
   const sinBorrador = useRef(Boolean(editId));
   const [ultimoGuardado, setUltimoGuardado] = useState<string | null>(inicio?.guardado ?? null);
@@ -2401,6 +2403,74 @@ export function Sis2000ComboPage() {
   const accion = modoEdicion ? 'guardar los cambios del' : 'crear el';
 
   // ──────────────────────────────── Render ────────────────────────────────
+
+  const tituloEncabezado = modoEdicion ? `Editar plan «${texto(planOriginal?.plan.xplan) || cplan || editId}»` : 'Combos de coberturas';
+  const descripcionCorta = modoEdicion
+    ? 'Cambia los datos del plan, sus montos o sus coberturas.'
+    : 'Arma un plan nuevo en Sis2000 con las coberturas de un ramo. Nada se guarda hasta que lo confirmes.';
+  const descripcionLarga = modoEdicion
+    ? 'Cambia los datos del plan, sus montos o agrégale coberturas. Antes de guardar verás qué cambia y lo anterior queda en el historial.'
+    : 'Arma un plan nuevo en Sis2000 juntando las coberturas de un ramo, con su suma asegurada y su precio. Te guiamos paso a paso y nada se guarda hasta que lo confirmes al final.\nDespués de guardar el plan sigues en esta misma pantalla con lo que le falta según el ramo: deducibles, pagos, quién lo vende, comisiones y, en automóvil, tipo y uso del vehículo y tasa por antigüedad; al final, la revisión «¿se puede emitir?». La ficha del plan sigue disponible como alternativa.';
+
+  // Vista Moderna: una sola banda de una línea (título, descripción corta y acciones). Mismo contenido que el
+  // encabezado clásico: el texto largo queda en el (i) y los enlaces/botones son los mismos.
+  const encabezadoCompacto = (
+    <BandaPagina className="cb-banda-compacta mb-3">
+      <Link
+        to={modoEdicion ? '/sis2000/plans' : '/sis2000'}
+        className="cb-banda-volver"
+        title={modoEdicion ? 'Volver a Planes de Sis2000' : 'Volver al catálogo de Sis2000'}
+        aria-label={modoEdicion ? 'Volver a Planes de Sis2000' : 'Volver al catálogo de Sis2000'}
+      >
+        <ArrowLeft className="h-4 w-4" />
+      </Link>
+      <h1 className="cb-banda-titulo">
+        <Boxes className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <span className="truncate">{tituloEncabezado}</span>
+      </h1>
+      <p className="cb-banda-desc" title={descripcionCorta}>
+        {descripcionCorta}
+      </p>
+      <InfoTip text={descripcionLarga} />
+      <div className="cb-banda-acciones">
+        {modoEdicion && editId && (
+          <Link
+            to={`/sis2000/plans/${encodeURIComponent(editId)}/configurar`}
+            className="text-xs font-medium underline-offset-2 hover:underline"
+            title="Abre la ficha del plan: deducibles, frecuencias, quién lo ofrece, comisiones, tipo y uso, tasas por antigüedad y la revisión «¿se puede emitir?»"
+          >
+            Ficha del plan
+          </Link>
+        )}
+        {modoEdicion && editId && (
+          <Link
+            to={`/sis2000/plans/${encodeURIComponent(editId)}/json`}
+            className="text-xs font-medium underline-offset-2 hover:underline"
+            title="Editor del plan en JSON, para casos que el formulario no cubre"
+          >
+            Modo avanzado (JSON)
+          </Link>
+        )}
+        {!modoEdicion && ultimoGuardado && (
+          <span
+            className="cb-banda-guardado"
+            title="Lo llenado se guarda en este navegador y se recupera si recargas la página o falla la creación."
+          >
+            Borrador guardado {ultimoGuardado}
+          </span>
+        )}
+        {!modoEdicion && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => empezarDeCero()}>
+            Empezar de cero
+          </Button>
+        )}
+        <Button type="button" variant="outline" size="sm" onClick={recargar} disabled={ocupado}>
+          <RefreshCw className={cn('h-3.5 w-3.5', ocupado && 'animate-spin')} />
+          Recargar
+        </Button>
+      </div>
+    </BandaPagina>
+  );
 
   const encabezado = (
     <BandaPagina className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -4351,14 +4421,22 @@ export function Sis2000ComboPage() {
   const contenidoPasos: ReactNode[] = [pasoProducto, pasoCoberturas, pasoPrecios, pasoDatos, pasoRevisar];
 
   return (
-    <AppShell title={modoEdicion ? 'Editar plan' : 'Combos de coberturas'} maxWidth={ayudasActivas ? '1680' : undefined}>
+    <AppShell title={ayudasActivas ? undefined : modoEdicion ? 'Editar plan' : 'Combos de coberturas'} maxWidth={ayudasActivas ? '1680' : undefined}>
       <div ref={arriba} className="scroll-mt-4" />
       <p className="sr-only" role="status" aria-live="polite">
         {anuncio}
       </p>
-      {encabezado}
+      {ayudasActivas ? encabezadoCompacto : encabezado}
 
-      {borradorRestaurado && !planGuardado && (
+      {borradorRestaurado && !planGuardado && ayudasActivas && !avisoBorradorCerrado && (
+        <div className="cb-aviso-borrador" role="status">
+          <span>Recuperamos lo que habías llenado antes en este navegador. Revisa los datos o usa «Empezar de cero».</span>
+          <button type="button" onClick={() => setAvisoBorradorCerrado(true)} aria-label="Cerrar este aviso">
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+      )}
+      {borradorRestaurado && !planGuardado && !ayudasActivas && (
         <Alert variant="info" className="mb-3">
           Recuperamos lo que habías llenado antes en este navegador. Revisa los datos; si prefieres empezar otro plan, usa
           «Empezar de cero».
@@ -4367,7 +4445,7 @@ export function Sis2000ComboPage() {
 
       <div className={ayudasActivas ? 'cb-layout' : 'contents'}>
       {ayudasActivas ? (
-        <RailPasos pasos={[...PASOS, ...pasosCompletar]} corte={PASOS.length} actual={paso} estado={estadoPaso} onIr={irAPaso} avance={checklistAyudas.porcentaje} />
+        <RailPasos pasos={[...PASOS, ...pasosCompletar]} corte={PASOS.length} actual={paso} estado={estadoPaso} onIr={irAPaso} avance={checklistAyudas.porcentaje} hechos={checklistAyudas.hechos} total={checklistAyudas.total} />
       ) : (
         <BarraPasos pasos={[...PASOS, ...pasosCompletar]} actual={paso} estado={estadoPaso} onIr={irAPaso} />
       )}
@@ -4422,7 +4500,7 @@ export function Sis2000ComboPage() {
             faltan={faltasDe(paso)}
             onIrCampo={irACampoDelPaso}
             mostrarFaltan={avisoPaso === paso}
-            etiquetaSiguiente={paso === PASOS.length - 2 ? 'Revisar' : undefined}
+            etiquetaSiguiente={`Siguiente: ${PASOS[paso + 1]?.titulo ?? ''}`}
             accionFinal={botonGuardar}
           />
           )}

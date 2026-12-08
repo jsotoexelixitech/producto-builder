@@ -17,11 +17,17 @@ body.lm-moderna .cb-main .cb-nav-pasos {
   bottom: 0;
   z-index: 20;
   margin-top: 1.25rem;
-  border-color: #e3e5ec;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 -8px 18px -12px rgba(9, 17, 51, 0.28);
-  backdrop-filter: blur(6px);
+  /* 8-dic (2): sin degradado, sombra ni desenfoque encima del contenido: banda sólida con una línea arriba. */
+  border: 0;
+  border-top: 1px solid #d5d8e3;
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: #fff;
+  box-shadow: none;
+  padding: 0.625rem 0.875rem;
 }
+/* Espacio al final del paso: el último campo nunca queda detrás de la barra fija. */
+body.lm-moderna .cb-main { padding-bottom: 1.25rem; }
+body.lm-moderna .cb-main :is([data-paso], [data-grupo]) { scroll-margin-bottom: 6rem; }
 body.lm-moderna .cb-main .cb-nav-pasos :is(button, a) { min-height: 2.75rem; }
 /* El foco que salta a un campo no queda tapado por la barra fija. */
 body.lm-moderna .cb-main :is(input, select, textarea, button, [tabindex]) { scroll-margin-bottom: 7rem; }
@@ -49,3 +55,92 @@ body.lm-moderna .cb-main :is(.text-muted-foreground, .text-slate-400, .text-slat
 @media (prefers-reduced-motion: reduce) {
   body.lm-moderna .cb-main .cb-nav-pasos, .cb-densidad button { transition: none; }
 }
+
+/* ---- Pasada visual 8-dic (2): formulario primero ---- */
+
+/* Encabezado: una sola banda de una línea (<= 72 px), sin repetir el título. */
+.ui-moderna .lm-banda.cb-banda-compacta {
+  display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; max-height: 4.5rem;
+  padding: 0.375rem 0.75rem; border-radius: 0.75rem; flex-wrap: nowrap;
+}
+.ui-moderna .lm-banda.cb-banda-compacta::after { display: none; }
+.cb-banda-volver { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; flex: none; border-radius: 0.5rem; }
+.cb-banda-volver:hover { background: rgba(255, 255, 255, 0.14); }
+.ui-moderna .lm-banda h1.cb-banda-titulo { display: flex; align-items: center; gap: 0.5rem; flex: none; max-width: 40%; margin: 0; font-size: 1rem; line-height: 1.25; white-space: nowrap; }
+.cb-banda-desc { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
+.cb-banda-acciones { display: flex; flex: none; align-items: center; gap: 0.5rem; }
+.cb-banda-guardado { font-size: 0.75rem; white-space: nowrap; color: rgba(255, 255, 255, 0.72); }
+.ui-moderna .lm-banda.cb-banda-compacta :is(button, a) { min-height: 2.25rem; }
+@media (max-width: 900px) {
+  .ui-moderna .lm-banda.cb-banda-compacta { flex-wrap: wrap; max-height: none; }
+  .cb-banda-desc { flex-basis: 100%; order: 5; white-space: normal; }
+  .cb-banda-acciones { flex-wrap: wrap; margin-left: auto; }
+}
+
+/* Aviso de borrador: una línea, se cierra con la X. */
+.cb-aviso-borrador {
+  display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border: 1px solid #c9d8f0; border-left: 3px solid #2e6dbf; border-radius: 0.5rem; background: #f3f7fd; color: #091133; font-size: 0.8125rem;
+}
+.cb-aviso-borrador span { flex: 1; min-width: 0; }
+.cb-aviso-borrador button { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 0.5rem; color: #5e6275; }
+.cb-aviso-borrador button:hover { background: #e3e9f5; color: #091133; }
+
+/* Ayuda del paso fundida (AyudaPaso + ¿Cómo se usa?): plegada = una línea. */
+.ap-compacta { margin-bottom: 0.75rem; border-color: #e3e5ec; background: #fafaff; }
+.ap-compacta .ap-cabecera { min-height: 2.5rem; padding: 0.25rem 0.75rem; font-weight: 500; }
+.ap-compacta .ap-titulo { display: flex; align-items: baseline; gap: 0.75rem; min-width: 0; }
+.ap-compacta .ap-resumen { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5e6275; font-weight: 400; }
+.ap-compacta .ap-accion { flex: none; margin-left: auto; color: #2e6dbf; font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.ap-cuerpo[hidden] { display: none; }
+.ap-extra:empty { display: none; }
+.ap-extra { border-top: 1px dashed #d5d8e3; padding-top: 0.625rem; }
+.ap-guia { display: grid; gap: 0.375rem; color: #091133; }
+
+/* Rail: posición del paso y avance de requisitos son dos cosas distintas y se leen distinto. */
+.ui-moderna .cb-rail-avance { font-size: 0.8125rem; }
+.cb-rail-requisitos { display: flex; justify-content: space-between; gap: 0.5rem; margin: 0.125rem 0 0; font-size: 0.8125rem; color: #5e6275; }
+.cb-rail-requisitos strong { color: #0f1a5a; }
+.cb-rail-motivo { display: block; margin-top: 0.125rem; font-size: 0.75rem; font-weight: 400; color: #5e6275; line-height: 1.25; }
+.ui-moderna .cb-rail li[data-estado='bloqueado'] button { opacity: 1; }
+.ui-moderna .cb-rail li[data-estado='bloqueado'] .cb-rail-nombre { color: #5e6275; }
+
+/* Panel derecho liviano: superficie clara, mismo índigo/violeta, sin fondo oscuro ni resplandores. */
+.ui-moderna .cb-panel-caja {
+  color: #091133; border: 1px solid #e3e5ec; background: #fff; box-shadow: 0 1px 2px rgba(9, 17, 51, 0.06); font-size: 0.875rem;
+}
+.ui-moderna .cb-panel-caja h3, .ui-moderna .cb-resumen-estado, .ui-moderna .cb-panel-caja .text-slate-900, .ui-moderna .cb-panel-caja .text-slate-800,
+.ui-moderna .cb-proximos li strong, .ui-moderna .cb-datos dd { color: #091133; }
+.ui-moderna .cb-panel-caja [class*='text-slate-'], .ui-moderna .cb-panel-caja .text-muted-foreground, .ui-moderna .cb-datos dt,
+.ui-moderna .cb-proximos li span span { color: #5e6275; }
+.ui-moderna .cb-panel-caja .text-emerald-700, .ui-moderna .cb-panel-caja .text-emerald-600, .ui-moderna .cb-panel-caja .text-emerald-800 { color: #047857; }
+.ui-moderna .cb-panel-caja .text-amber-700, .ui-moderna .cb-panel-caja .text-amber-600, .ui-moderna .cb-panel-caja .text-amber-800, .ui-moderna .cb-panel-caja .text-amber-900 { color: #92400e; }
+.ui-moderna .cb-panel-caja .cb-tabs { background: #f1f2f8; border-color: transparent; }
+.ui-moderna .cb-panel-caja .cb-tab { color: #3b4458; }
+.ui-moderna .cb-panel-caja .cb-tab[data-state='active'] { background: #fff; color: #0f1a5a; box-shadow: 0 1px 3px rgba(15, 26, 90, 0.14); }
+.ui-moderna .cb-panel-caja .cb-tab[data-state='active']::after { background: var(--lm-violeta, #663af3); }
+.ui-moderna .cb-anillo-fondo { stroke: #e3e5ec; }
+.ui-moderna .cb-anillo-valor { stroke: var(--lm-violeta, #663af3); filter: none; }
+.ui-moderna .cb-anillo span { color: #0f1a5a; text-shadow: none; }
+.ui-moderna .cb-datos > div { border-bottom-color: #eef0f6; }
+.ui-moderna .cb-datos dd.cb-dato-neon { color: var(--lm-violeta, #663af3); text-shadow: none; }
+.ui-moderna .cb-proximos li { background: #f7f8fc; border: 1px solid #e3e5ec; box-shadow: inset 3px 0 0 #e0a21b; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0.5rem 0.625rem; }
+.ui-moderna .cb-proximos li span span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.ui-moderna .cb-proximos li button { background: #fff; border-color: #d5d8e3; color: #0f1a5a; }
+.ui-moderna .cb-proximos li button:hover { background: #eef0f8; }
+.cb-ver-todo { margin-top: 0.5rem; min-height: 2.25rem; padding: 0 0.5rem; font-size: 0.8125rem; font-weight: 600; color: #2e6dbf; text-decoration: underline; text-underline-offset: 3px; }
+.ui-moderna .cb-antes, .ui-moderna .cb-panel-acciones { border-top-color: #eef0f6; color: #3b4458; }
+.ui-moderna .cb-lista-check button { color: #091133; }
+.ui-moderna .cb-lista-check button:hover:not(:disabled) { background: #f4f5f8; }
+.ui-moderna .cb-lista-check button.is-actual { background: #f1edff; box-shadow: inset 3px 0 0 var(--lm-violeta, #663af3); }
+.ui-moderna .cb-panel-caja button.border-slate-200, .ui-moderna .cb-panel-acciones button { background: #fff; color: #0f1a5a; border-color: #d5d8e3; }
+.ui-moderna .cb-panel-caja button.border-slate-200:hover:not(:disabled), .ui-moderna .cb-panel-acciones button:hover:not(:disabled) { background: #eef0f8; color: #0f1a5a; border-color: #b9bfd3; }
+.ui-moderna .cb-panel-caja .cb-campo-sim, .ui-moderna .cb-panel-caja input { background: #fff; color: #091133; border-color: #d5d8e3; }
+.ui-moderna .cb-panel-caja input::placeholder { color: #8a8fa3; }
+.ui-moderna .cb-panel-caja .bg-slate-50 { background: #f7f8fc; border: 1px solid #e3e5ec; }
+.ui-moderna .cb-panel-caja .bg-slate-50 strong { color: #091133; }
+.ui-moderna .cb-panel-caja [class*='text-red-'], .ui-moderna .cb-panel-caja [class*='text-rose-'] { color: #b91c1c; }
+.ui-moderna .cb-panel-caja .lm-esqueleto { background-color: #eef0f6; background-image: linear-gradient(100deg, transparent 42%, rgba(255, 255, 255, 0.8) 50%, transparent 58%); }
+.ui-moderna .cb-panel-caja .lm-orbita { border-color: #d5d8e3; border-top-color: #663af3; }
+.ui-moderna :is(.app-sidebar, .lm-banda, .brand-hero) :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: #a9c4ee; }
+.ui-moderna .cb-panel-caja :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: #2e6dbf; }

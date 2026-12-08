@@ -86,7 +86,9 @@ export function PanelAyudas({
   const [pestana, setPestana] = useState('resumen');
   if (!activas) return null;
   const lista = checklist;
-  const proximos = lista.items.filter((i) => i.estado === 'falta' || i.estado === 'revisar' || i.estado === 'pendiente').slice(0, 3);
+  const pendientes = lista.items.filter((i) => i.estado === 'falta' || i.estado === 'revisar' || i.estado === 'pendiente');
+  // Solo las 2 primeras: el resto se ve completo en la pestaña Checklist («Ver todo»).
+  const proximos = pendientes.slice(0, 2);
   const pestanas = [
     { id: 'resumen', titulo: 'Resumen' },
     { id: 'checklist', titulo: 'Checklist' },
@@ -111,9 +113,9 @@ export function PanelAyudas({
               <Anillo porcentaje={lista.porcentaje} />
               <div>
                 <p className={cn('cb-resumen-estado', lista.puedeEmitir ? 'text-emerald-700' : 'text-slate-900')}>
-                  {lista.puedeEmitir ? 'Todo listo para emitir' : `${lista.hechos} de ${lista.total} pasos listos`}
+                  {lista.puedeEmitir ? 'Todo listo para emitir' : `${lista.hechos} de ${lista.total} requisitos listos`}
                 </p>
-                <p className="text-slate-600">{lista.puedeEmitir ? 'No falta nada.' : 'Esto es lo que sigue.'}</p>
+                <p className="text-slate-600">{lista.puedeEmitir ? 'No falta nada.' : `Avance de requisitos: ${lista.porcentaje} %`}</p>
               </div>
             </div>
             <dl className="cb-datos">
@@ -144,6 +146,11 @@ export function PanelAyudas({
                     );
                   })}
                 </ul>
+                {pendientes.length > proximos.length && (
+                  <button type="button" className="cb-ver-todo" onClick={() => setPestana('checklist')}>
+                    Ver todo ({pendientes.length})
+                  </button>
+                )}
               </div>
             )}
           </section>
@@ -158,7 +165,7 @@ export function PanelAyudas({
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="font-semibold text-slate-900">¿Se puede emitir?</h3>
               <span className={cn('font-semibold', lista.puedeEmitir ? 'text-emerald-700' : 'text-amber-700')}>
-                {lista.hechos} de {lista.total}
+                {lista.hechos} de {lista.total} requisitos
               </span>
             </div>
             <p className={cn('mb-3 font-medium', lista.puedeEmitir ? 'text-emerald-700' : 'text-slate-600')}>
