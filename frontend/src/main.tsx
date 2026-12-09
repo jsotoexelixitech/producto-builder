@@ -26,6 +26,7 @@ const Sis2000TarifaFormPage = lazy(() => import('./pages/Sis2000TarifaFormPage')
 const Sis2000TarifaDetallePage = lazy(() => import('./pages/Sis2000TarifaDetallePage').then((m) => ({ default: m.Sis2000TarifaDetallePage })));
 const Sis2000TarifaDetalleFormPage = lazy(() => import('./pages/Sis2000TarifaDetalleFormPage').then((m) => ({ default: m.Sis2000TarifaDetalleFormPage })));
 const Sis2000ComboPage = lazy(() => import('./pages/Sis2000ComboPage').then((m) => ({ default: m.Sis2000ComboPage })));
+const Sis2000TarifasGeneralesAutoPage = lazy(() => import('./pages/Sis2000TarifasGeneralesAutoPage').then((m) => ({ default: m.Sis2000TarifasGeneralesAutoPage })));
 const Sis2000PlanEditarPage = lazy(() => import('./pages/Sis2000ComboPage').then((m) => ({ default: m.Sis2000PlanEditarPage })));
 const Sis2000PlanFichaPage = lazy(() => import('./pages/Sis2000PlanFichaPage').then((m) => ({ default: m.Sis2000PlanFichaPage })));
 const Sis2000RamosPage = lazy(() => import('./pages/Sis2000RamosPage').then((m) => ({ default: m.Sis2000RamosPage })));
@@ -243,6 +244,14 @@ function AppRoutes() {
             element={
               <AuthGate>
                 <Sis2000RamoCoveragesPage />
+              </AuthGate>
+            }
+          />
+          <Route
+            path="/sis2000/tarifas-generales-auto"
+            element={
+              <AuthGate>
+                <Sis2000TarifasGeneralesAutoPage />
               </AuthGate>
             }
           />

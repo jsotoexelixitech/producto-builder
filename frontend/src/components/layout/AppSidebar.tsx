@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Boxes, Database, Eye, Layers, ListChecks, LogOut, Plus, Shapes, Shield } from 'lucide-react';
+import { Boxes, Calculator, Database, Eye, Layers, ListChecks, LogOut, Plus, Shapes, Shield } from 'lucide-react';
 import { api } from '@/lib/api';
 import { getStoredUser } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,11 @@ const NAV = [
     label: 'Sis2000 QA',
     icon: Database,
     match: (p: string) =>
-      p.startsWith('/sis2000') && !p.startsWith('/sis2000/combos') && !p.startsWith('/sis2000/plans') && !p.startsWith('/sis2000/ramos'),
+      p.startsWith('/sis2000') &&
+      !p.startsWith('/sis2000/combos') &&
+      !p.startsWith('/sis2000/plans') &&
+      !p.startsWith('/sis2000/ramos') &&
+      !p.startsWith('/sis2000/tarifas-generales-auto'),
   },
   {
     href: '/sis2000/ramos',
@@ -35,6 +39,12 @@ const NAV = [
     label: 'Planes (editar)',
     icon: ListChecks,
     match: (p: string) => p.startsWith('/sis2000/plans'),
+  },
+  {
+    href: '/sis2000/tarifas-generales-auto',
+    label: 'Tarifas generales de auto',
+    icon: Calculator,
+    match: (p: string) => p.startsWith('/sis2000/tarifas-generales-auto'),
   },
 ];
 export function AppSidebar() {

@@ -134,7 +134,7 @@ const AYUDAS_SECCION: Record<string, { ayuda: string; ejemplo?: string; afectaRa
   },
   'tarifas-exceso': {
     ayuda:
-      'Tasa del exceso de límite de Auto/Casco según la clase y el grupo del vehículo. Es una tabla general de Sis2000: vale para todos los planes, no solo para este. No es la tasa de exceso de RCV, que va por tipo y uso.',
+      'Tasa del exceso de límite de Auto/Casco según la clase y el grupo del vehículo. Es una tabla general de Sis2000: vale para todos los planes, no solo para este. No es la tasa de exceso del tipo y uso (ptasaexc); esa va en «Tipos y uso».',
     ejemplo: 'Clase PARTICULAR, grupo 1: tasa 1,25 %; con una suma de exceso de 10.000 la prima es 125.',
     afectaRamo: true,
   },

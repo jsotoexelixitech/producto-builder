@@ -57,7 +57,7 @@ function validar(e: Edicion): Record<string, string> {
  * aviso está siempre visible con la lista de planes afectados. Si nest-api devuelve advertencias (el mismo par existe en
  * otro ramo y el SP los une sin ramo), se muestran y solo se graba si el usuario confirma.
  */
-export function TiposUsoPanel({ cramo, onCambio }: { cramo: number; onCambio?: () => void }) {
+export function TiposUsoPanel({ cramo, soloLectura, onCambio }: { cramo: number; soloLectura?: boolean; onCambio?: () => void }) {
   const [filas, setFilas] = useState<Fila[] | null>(null);
   const [planes, setPlanes] = useState<string[]>([]);
   const [tipos, setTipos] = useState<Fila[]>([]);
@@ -248,10 +248,12 @@ export function TiposUsoPanel({ cramo, onCambio }: { cramo: number; onCambio?: (
                         )}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <Button type="button" variant="ghost" size="sm" onClick={() => abrir(f)}>
-                          <Pencil className="h-3.5 w-3.5" />
-                          Editar
-                        </Button>
+                        {!soloLectura && (
+                          <Button type="button" variant="ghost" size="sm" onClick={() => abrir(f)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                            Editar
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -261,7 +263,7 @@ export function TiposUsoPanel({ cramo, onCambio }: { cramo: number; onCambio?: (
           </div>
         )}
 
-        {!edicion && (
+        {!edicion && !soloLectura && (
           <Button type="button" variant="outline" size="sm" onClick={() => abrir()}>
             <Plus className="h-3.5 w-3.5" />
             Agregar tipo y uso

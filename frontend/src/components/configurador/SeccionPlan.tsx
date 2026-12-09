@@ -23,6 +23,21 @@ import { TasaCascoPanel } from '@/components/configurador/TasaCascoPanel';
 import { ProveedoresPlanPanel } from '@/components/sis2000/ProveedoresPlanPanel';
 
 type Fila = Record<string, unknown>;
+
+/** Tablas generales de auto (valen para todos los planes): dentro del plan solo se consultan; se editan en su pantalla. */
+function EnTarifasGenerales({ cramo, pestana, children }: { cramo: number; pestana: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-3">
+      <Alert variant="info">
+        Esta tabla es general: vale para todos los planes. Aquí solo se consulta.{' '}
+        <Link className="font-semibold text-indigo-700 underline-offset-2 hover:underline" to={`/sis2000/tarifas-generales-auto?ramo=${cramo}&pestana=${pestana}`}>
+          Editar en Tarifas generales de auto
+        </Link>
+      </Alert>
+      {children}
+    </div>
+  );
+}
 const txt = (v: unknown) => (v == null ? '' : String(v).trim());
 
 /**
@@ -84,13 +99,13 @@ export function SeccionPlan({
     case 'tipos-vehiculo':
       return <TiposVehiculoPanel planId={id} soloLectura={soloLectura} onCambio={onCambio} />;
     case 'tipos-uso':
-      return <TiposUsoPanel cramo={cramo} onCambio={onCambio} />;
+      return <EnTarifasGenerales cramo={cramo} pestana="tipos-uso"><TiposUsoPanel cramo={cramo} soloLectura onCambio={onCambio} /></EnTarifasGenerales>;
     case 'tarifas-exceso':
-      return <TarifasExcesoPanel soloLectura={soloLectura} onCambio={onCambio} />;
+      return <EnTarifasGenerales cramo={cramo} pestana="exceso"><TarifasExcesoPanel soloLectura onCambio={onCambio} /></EnTarifasGenerales>;
     case 'tasas-antiguedad':
       return <TasasAntiguedadPanel planId={id} coberturas={coberturas} onCambio={onCambio} />;
     case 'tasa-casco':
-      return <TasaCascoPanel cramo={cramo} soloLectura={soloLectura} onCambio={onCambio} />;
+      return <EnTarifasGenerales cramo={cramo} pestana="tasa-casco"><TasaCascoPanel cramo={cramo} soloLectura onCambio={onCambio} /></EnTarifasGenerales>;
     case 'tarifa-dias':
       return <TarifaDiasPanel planId={id} cplan={cplan} coberturas={coberturas} soloLectura={soloLectura} onCambio={onCambio} />;
     case 'edades-parentesco':

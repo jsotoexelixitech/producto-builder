@@ -3,6 +3,7 @@
 // Sin dependencias de React: se prueba con `npm test -w frontend` (node --test).
 
 import { familiaValida, fechaIso, type FamiliaRamo } from './configurador.ts';
+import { cobroSinDato, type CoberturaCobro, type ModoCobro, type SubModoPrima } from './cobro-cobertura.ts';
 
 type Obj = Record<string, unknown>;
 export const texto = (v: unknown) => (v == null ? '' : String(v).trim());
@@ -513,12 +514,24 @@ export interface CoberturaPlanForm {
   modo: ModoPrecio;
   valor: string;
   bobligatoria: boolean;
+  /** Auto: tarifa general / con prima / sin prima. Sin valor (otras familias) todo funciona como antes. */
+  cobro?: ModoCobro;
+  /** Auto, «Con prima»: monto, % o tasa por antigüedad. */
+  sub?: SubModoPrima;
 }
 
-export function formDeCoberturaPlan(c: CoberturaPlanFila): CoberturaPlanForm {
+export function formDeCoberturaPlan(c: CoberturaPlanFila, cobro?: CoberturaCobro | null, auto = false): CoberturaPlanForm {
   const tasa = c.pprima != null && c.pprima > 0 && !(c.mprima != null && c.mprima > 0);
   const s = (n: number | null) => (n == null ? '' : String(n));
+  // Auto: el modo sale de nest-api; sin dato, 0/0 = tarifa general y con valor = con prima (lo de hoy).
+  const extra: Pick<CoberturaPlanForm, 'cobro' | 'sub'> = auto
+    ? {
+        cobro: cobro?.modo ?? cobroSinDato(c.pprima ?? 0, c.mprima ?? 0),
+        sub: cobro?.modo === 'con_prima' && cobro.subModo ? cobro.subModo : tasa ? 'porcentaje' : 'monto',
+      }
+    : {};
   return {
+    ...extra,
     ccobertura: c.ccobertura,
     ctarifa: c.ctarifa,
     msumamin: s(c.msumamin),
@@ -531,7 +544,7 @@ export function formDeCoberturaPlan(c: CoberturaPlanFila): CoberturaPlanForm {
 
 /** Aviso informativo (no es error) cuando la cobertura del plan queda sin tasa ni prima. */
 export const SIN_TASA_NI_PRIMA =
-  'Sin tasa ni prima: se graba 0. En RCV se usa la tasa del tipo y uso; en patrimoniales la prima la fija Técnico o el cotizador al emitir.';
+  'Sin tasa ni prima: se graba 0. En RCV de auto rige la prima base de Tipos y uso; en patrimoniales la prima la fija Técnico o el cotizador al emitir.';
 
 /** La cobertura queda sin tasa ni prima (valor vacío o 0): se graba 0 y se avisa, sin bloquear. */
 export const sinTasaNiPrima = (f: Pick<CoberturaPlanForm, 'valor'>): boolean => vacio(f.valor) || aNumero(f.valor) === 0;
@@ -547,7 +560,13 @@ export function validarCoberturaPlan(f: CoberturaPlanForm, nueva: boolean): Part
   if (vacio(f.msumamax)) e.msumamax = 'Escribe la suma asegurada máxima.';
   else if (max === undefined || max < 0) e.msumamax = 'La suma máxima es un número de 0 o más.';
   if (!e.msumamin && !e.msumamax && min !== undefined && max !== undefined && min > max) e.msumamin = 'La suma mínima no puede ser mayor que la máxima.';
+  // Auto: tarifa general y sin prima no llevan valor; con prima exige valor > 0 (la tasa por antigüedad usa sus tramos).
+  if (f.cobro === 'general' || f.cobro === 'sin_prima' || (f.cobro === 'con_prima' && f.sub === 'tasa_antiguedad')) return e;
   const v = aNumero(f.valor);
+  if (f.cobro === 'con_prima' && (v === undefined || !(v > 0))) {
+    e.valor = f.modo === 'tasa' ? 'Con prima, escribe una tasa mayor que 0.' : 'Con prima, escribe un monto mayor que 0.';
+    return e;
+  }
   if (vacio(f.valor)) return e; // opcional: sin tasa ni prima se graba 0
   if (v === undefined || v < 0) e.valor = 'Debe ser un número de 0 o más.';
   else if (f.modo === 'tasa' && v > 100) e.valor = 'La tasa es un porcentaje: entre 0 y 100.';
@@ -564,6 +583,12 @@ export function cuerpoCoberturaPlan(f: CoberturaPlanForm, nueva: boolean): Obj {
   }
   out.msumamin = aNumero(f.msumamin) ?? 0;
   out.msumamax = aNumero(f.msumamax) ?? 0;
+  // Auto: tarifa general, sin prima y tasa por antigüedad van con 0/0 explícito.
+  if (f.cobro === 'general' || f.cobro === 'sin_prima' || (f.cobro === 'con_prima' && f.sub === 'tasa_antiguedad')) {
+    out.pprima = 0;
+    out.mprima = 0;
+    return out;
+  }
   if (f.modo === 'tasa') out.pprima = aNumero(f.valor) ?? 0;
   else out.mprima = aNumero(f.valor) ?? 0;
   return out;

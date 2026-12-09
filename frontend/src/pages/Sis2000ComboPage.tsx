@@ -86,6 +86,26 @@ import { anuncioPaso, montoVE, normalizarDensidad, type DensidadTabla } from '@/
 import { AyudaPaso, LineaEstadoPaso } from '@/components/configurador/AyudaPaso';
 import { SIN_TASA_NI_PRIMA } from '@/lib/configurador-fase2';
 import {
+  avisoPrimaCero,
+  cobroDe,
+  cobroPorDefecto,
+  cobroSinDato,
+  ETIQUETA_COBRO,
+  esCasco,
+  esExcesoOpcional,
+  faltaValorConPrima,
+  listaSinPrima,
+  mensajeFalloSinPrima,
+  normalizarComoSeCobra,
+  normalizarFactoresCasco,
+  precioParaPayload,
+  textoOrigenCobertura,
+  type ComoSeCobra,
+  type ModoCobro,
+  type SubModoPrima,
+} from '@/lib/cobro-cobertura';
+import { SelectorCobroCobertura } from '@/components/configurador/SelectorCobroCobertura';
+import {
   ETIQUETA_ESTADO,
   PASO_COMBO_DE_SECCION,
   avisoSumaMaximaVacia,
@@ -347,6 +367,10 @@ interface FilaCombo {
   mprima: string;
   /** Cosas: tasa o prima fija (solo se graba la elegida; la otra va en 0). */
   modo: ModoPrecio;
+  /** Auto: cómo se cobra (tarifa general / con prima / sin prima). Sin valor: se deduce (ver cobroFila). */
+  cobro?: ModoCobro;
+  /** Auto, «Con prima»: monto, % o tasa por antigüedad. Sin valor: se deduce de `modo`. */
+  sub?: SubModoPrima;
 }
 
 interface VistaCobertura {
@@ -1083,6 +1107,52 @@ export function Sis2000ComboPage() {
   const nombreRamo = cramo ? (opcionesRamo.find((r) => r.cramo === cramo)?.etiqueta ?? `Ramo ${cramo}`) : '';
   const esPersonas = texto(producto?.xform).toLowerCase().startsWith('person');
   const esAuto = familiaRamo === 'auto';
+  /** Cobro por cobertura (tarifa general / con prima / sin prima): solo planes de auto. */
+  const cobroAuto = esAuto && tipoPlan !== 'personas';
+  /** Cómo se cobra cada cobertura del plan que se edita, según nest-api (null = sin dato: se muestra como hoy). */
+  const [comoSeCobra, setComoSeCobra] = useState<ComoSeCobra | null>(null);
+  const [cobroCargando, setCobroCargando] = useState(false);
+  /** Escritura de cobro por cobertura activa en nest-api (para planes nuevos, que aún no tienen como-se-cobra). */
+  const [escrituraCobroGlobal, setEscrituraCobroGlobal] = useState(false);
+  const [avisoSinPrima, setAvisoSinPrima] = useState<string | null>(null);
+
+  useEffect(() => {
+    setComoSeCobra(null);
+    setCobroCargando(false);
+    if (!cobroAuto || !editId) return;
+    let vigente = true;
+    setCobroCargando(true);
+    api
+      .leerSis2000ComoSeCobra(editId)
+      .then((r) => vigente && setComoSeCobra(normalizarComoSeCobra(r)))
+      .catch(() => undefined) // sin dato: se ve como hoy (0/0 = tarifa general)
+      .finally(() => vigente && setCobroCargando(false));
+    return () => {
+      vigente = false;
+    };
+  }, [cobroAuto, editId, recargaPlan]);
+
+  /** Exceso de límite opcional: por defecto no entra marcado (solo al crear; un borrador o un plan existente se respetan). */
+  const excesoRevisado = useRef(new Set<number>());
+  useEffect(() => {
+    if (!cobroAuto || !cramo || modoEdicion || !esExcesoOpcional('8', cramo) || excesoRevisado.current.has(cramo)) return;
+    if (!filas['8']) return;
+    excesoRevisado.current.add(cramo);
+    if (borradorFilas.current?.cramo === cramo) return;
+    setFilas((prev) => (prev['8']?.incluir ? { ...prev, '8': { ...prev['8'], incluir: false } } : prev));
+  }, [cobroAuto, cramo, modoEdicion, filas]);
+
+  useEffect(() => {
+    if (!cobroAuto) return;
+    let vigente = true;
+    api
+      .leerSis2000FactoresCasco()
+      .then((r) => vigente && setEscrituraCobroGlobal(normalizarFactoresCasco(r).escrituraHabilitada))
+      .catch(() => vigente && setEscrituraCobroGlobal(false));
+    return () => {
+      vigente = false;
+    };
+  }, [cobroAuto]);
 
   // Familia del ramo (auto, personas o cosas) para sugerir «Automóvil» y avisar si no corresponde.
   useEffect(() => {
@@ -1323,12 +1393,12 @@ export function Sis2000ComboPage() {
           vigentes,
           tarifa,
           fila,
-          obligatoria: esObligatoria(tarifa ?? vigentes[0], cobertura.ccobertura),
+          obligatoria: esObligatoria(tarifa ?? vigentes[0], cobertura.ccobertura) && !(cobroAuto && esExcesoOpcional(cobertura.ccobertura, cramo)),
           sumaConfig: config,
           calculada: esSumaCalculada(config),
         };
       }),
-    [visibles, tarifas, filas, sumaConfig],
+    [visibles, tarifas, filas, sumaConfig, cobroAuto, cramo],
   );
 
   const incluidas = useMemo(
@@ -1425,6 +1495,27 @@ export function Sis2000ComboPage() {
   }, [incluidas, personas]);
 
   const filaPer = (ccobertura: string) => filasPer[ccobertura] ?? FILA_PERSONAS;
+
+  const escrituraCobro = comoSeCobra?.escrituraHabilitada ?? escrituraCobroGlobal;
+  /** Cómo se cobra la cobertura en el formulario (lo elegido; si no, lo que dijo nest-api; si no, 0/0 = general). */
+  function cobroFila(cc: string, f: FilaCombo): ModoCobro {
+    if (!cobroAuto) return 'con_prima';
+    if (f.cobro) return f.cobro;
+    if (delPlan.has(cc)) return cobroDe(comoSeCobra, cc)?.modo ?? cobroSinDato(numero(f.pprima), numero(f.mprima));
+    return cobroPorDefecto(cc, cramo);
+  }
+  function subFila(cc: string, f: FilaCombo): SubModoPrima {
+    if (f.sub) return f.sub;
+    const d = delPlan.has(cc) ? cobroDe(comoSeCobra, cc) : null;
+    if (d?.modo === 'con_prima' && d.subModo) return d.subModo;
+    return f.modo === 'tasa' ? 'porcentaje' : 'monto';
+  }
+  function elegirCobro(cc: string, f: FilaCombo, cobro: ModoCobro) {
+    cambiarFila(cc, { cobro, sub: subFila(cc, f) });
+  }
+  function elegirSub(cc: string, sub: SubModoPrima) {
+    cambiarFila(cc, sub === 'tasa_antiguedad' ? { cobro: 'con_prima', sub } : { cobro: 'con_prima', sub, modo: sub === 'porcentaje' ? 'tasa' : 'prima' });
+  }
 
   function cambiarFilaPer(ccobertura: string, cambios: Partial<FilaPersonas>) {
     setFilasPer((prev) => ({ ...prev, [ccobertura]: { ...(prev[ccobertura] ?? FILA_PERSONAS), ...cambios } }));
@@ -1649,9 +1740,19 @@ export function Sis2000ComboPage() {
             ctarifa: v.fila.ctarifa,
             msumamin: numero(v.fila.msumamin),
             msumamax: numero(v.fila.msumamax),
-            // Tasa y prima fija son excluyentes: solo se graba la elegida; la otra va en 0.
-            mprima: v.fila.modo === 'prima' ? numero(v.fila.mprima) : 0,
-            pprima: v.fila.modo === 'tasa' ? numero(v.fila.pprima) : 0,
+            // Tasa y prima fija son excluyentes: solo se graba la elegida; la otra va en 0. En auto, «Tarifa general»,
+            // «Sin prima» y tasa por antigüedad van con 0/0 explícito (el Combo precarga pprima/mprima de la tarifa del ramo).
+            ...(cobroAuto
+              ? precioParaPayload(
+                  cobroFila(v.cobertura.ccobertura, v.fila),
+                  subFila(v.cobertura.ccobertura, v.fila),
+                  numero(v.fila.pprima),
+                  numero(v.fila.mprima),
+                )
+              : {
+                  mprima: v.fila.modo === 'prima' ? numero(v.fila.mprima) : 0,
+                  pprima: v.fila.modo === 'tasa' ? numero(v.fila.pprima) : 0,
+                }),
           },
     );
     return normalizePlanPayloadForApi({ ...payload }, modoEdicion ? 'update' : 'create');
@@ -1663,12 +1764,22 @@ export function Sis2000ComboPage() {
     const falta = (p: PasoId, t: string, campo?: string, cob?: string) => faltas.push({ paso: p, texto: t, campo, cob });
 
     if (modoEdicion && cargandoPlan) falta('producto', 'Espera a que termine de leerse el plan de Sis2000.');
+    if (modoEdicion && cobroCargando) falta('producto', 'Espera a que termine de leerse cómo se cobra cada cobertura.');
     if (errorPlan) falta('producto', 'No se pudo leer el plan de Sis2000.');
     // Va en el último paso: impide guardar, pero deja ver los demás pasos del plan.
     if (planOriginal?.bloqueo) falta('revisar', planOriginal.bloqueo);
     if (!producto) falta('producto', 'Elige el producto (escribe su nombre o código en «Producto»).', 'combo-producto');
 
     if (producto && !incluidas.length) falta('coberturas', 'Marca al menos una cobertura para el plan.', 'combo-tabla-coberturas');
+    if (cobroAuto && incluidas.length) {
+      const modos = incluidas.map((v) => cobroFila(v.cobertura.ccobertura, v.fila));
+      if (modos.every((m) => m === 'sin_prima')) {
+        falta('coberturas', 'No se pueden marcar todas las coberturas del plan como «Sin prima»: al menos una debe cobrar (tarifa general o con prima).', 'combo-tabla-coberturas');
+      }
+      if (modoEdicion && !comoSeCobra && modos.includes('sin_prima')) {
+        falta('coberturas', 'No se pudo leer cómo se cobra el plan; recarga antes de marcar «Sin prima».', 'combo-tabla-coberturas');
+      }
+    }
     if (cramo && cargandoTarifas) falta('coberturas', 'Espera a que terminen de cargarse las tarifas de las coberturas.');
     for (const { cc, vista } of delPlanConProblema) {
       falta(
@@ -1714,6 +1825,9 @@ export function Sis2000ComboPage() {
         const tasa = numero(v.fila.pprima);
         const prima = numero(v.fila.mprima);
         const cc = v.cobertura.ccobertura;
+        if (cobroAuto && esExcesoOpcional(cc, cramo) && !(max > 0)) {
+          falta('precios', `${n}: el exceso de límite necesita su suma máxima. Escríbela o desmarca la cobertura.`, `p-max-${cc}`, cc);
+        }
         // La suma máxima ya no es obligatoria (el SIS no la exige): si falta, solo se avisa (ver avisosSuma).
         if (min < 0) falta('precios', `${n}: la suma mínima no puede ser negativa (déjala en 0).`, `p-min-${cc}`, cc);
         else if (max > 0 && min > max) {
@@ -1726,12 +1840,21 @@ export function Sis2000ComboPage() {
         }
         // Tasa y prima son opcionales: vacías o en 0 se graba 0 (RCV usa la tasa del tipo y uso; en patrimoniales la
         // prima la fija Técnico o el cotizador al emitir). Solo se rechazan negativos y tasas de más de 100 %.
-        if (v.fila.modo === 'tasa' && tasa < 0) {
+        const modoCobro = cobroFila(cc, v.fila);
+        const subCobro = subFila(cc, v.fila);
+        if (cobroAuto && modoCobro !== 'con_prima') continue; // tarifa general y sin prima no llevan valor
+        if (cobroAuto) {
+          const motivoFalta = faltaValorConPrima(modoCobro, subCobro, subCobro === 'porcentaje' ? tasa : prima, true);
+          if (motivoFalta) falta('precios', `${n}: ${motivoFalta}`, `p-valor-${cc}`, cc);
+        }
+        if (cobroAuto && subCobro === 'tasa_antiguedad') continue;
+        const modoValor = cobroAuto ? (subCobro === 'porcentaje' ? 'tasa' : 'prima') : v.fila.modo;
+        if (modoValor === 'tasa' && tasa < 0) {
           falta('precios', `${n}: la tasa no puede ser negativa (déjala vacía o en 0 si no lleva tasa).`, `p-valor-${cc}`, cc);
-        } else if (v.fila.modo === 'tasa' && tasa > 100) {
+        } else if (modoValor === 'tasa' && tasa > 100) {
           falta('precios', `${n}: la tasa ${miles(tasa)} % es más de 100 %. Revisa el número o elige «Prima fija».`, `p-valor-${cc}`, cc);
         }
-        if (v.fila.modo === 'prima' && prima < 0) {
+        if (modoValor === 'prima' && prima < 0) {
           falta('precios', `${n}: la prima fija no puede ser negativa (déjala vacía o en 0 si no lleva prima).`, `p-valor-${cc}`, cc);
         }
       }
@@ -1739,7 +1862,7 @@ export function Sis2000ComboPage() {
       if (basica && numero(basica.fila.msumamax) > 0) {
         const maxBasica = numero(basica.fila.msumamax);
         for (const v of incluidas) {
-          if (v === basica || v.obligatoria || v.calculada) continue;
+          if (v === basica || v.obligatoria || v.calculada || (cobroAuto && esExcesoOpcional(v.cobertura.ccobertura, cramo))) continue;
           const max = numero(v.fila.msumamax);
           if (max > maxBasica) {
             falta(
@@ -1875,6 +1998,7 @@ export function Sis2000ComboPage() {
     setResultadoManc(null);
     if (planGuardado && !planGuardado.editado) setProveedoresKey((k) => k + 1);
     setPlanGuardado(null);
+    setAvisoSinPrima(null);
     setCotizacion(null);
     setErrorCotizar(null);
   }
@@ -1918,6 +2042,30 @@ export function Sis2000ComboPage() {
     }
   }
 
+  /** PUT sin-prima con la lista completa del plan; no lanza: deja el aviso para mostrarlo. */
+  async function guardarSinPrimaDelPlan(cplanPlan: string) {
+    setAvisoSinPrima(null);
+    if (!cobroAuto) return;
+    const elegidas: Record<string, ModoCobro> = {};
+    incluidas.forEach((v) => {
+      elegidas[v.cobertura.ccobertura] = cobroFila(v.cobertura.ccobertura, v.fila);
+    });
+    const editables = Object.keys(filas);
+    if (modoEdicion && !comoSeCobra) return; // sin lectura previa no se reemplaza el conjunto
+    const lista = listaSinPrima(comoSeCobra, elegidas, editables);
+    const antes = (comoSeCobra?.coberturas ?? []).filter((c) => c.modo === 'sin_prima').map((c) => c.ccober).sort().join(',');
+    if (lista.join(',') === antes) return;
+    try {
+      await api.guardarSis2000SinPrima(sis2000PlanMasterId(cramo, cplanPlan), lista);
+      if (modoEdicion && editId) {
+        const r = await api.leerSis2000ComoSeCobra(editId).catch(() => null);
+        setComoSeCobra(r ? normalizarComoSeCobra(r) : null);
+      }
+    } catch (e) {
+      setAvisoSinPrima(mensajeFalloSinPrima(entenderError(e, { que: 'las coberturas sin prima' }).mensaje));
+    }
+  }
+
   async function guardarPlan() {
     if (guardarPisaria) {
       setConfirmando(false);
@@ -1935,6 +2083,8 @@ export function Sis2000ComboPage() {
       const cuerpo = { ...payload, motivoCambio: motivo.trim() || undefined };
       if (modoEdicion && editId) await api.updateSis2000MasterPlan(editId, cuerpo);
       else await api.createSis2000MasterPlan(cuerpo);
+      // Segundo paso (auto): coberturas «Sin prima» en Nexus. Si falla, el plan ya quedó guardado y se explica.
+      await guardarSinPrimaDelPlan(String(payload.cplan));
       const ifrecuencia =
         opcionesFrecuencia.find((f) => frecuencias.includes(f.ifrecuencia))?.ifrecuencia ?? 'A';
       setPlanGuardado({
@@ -2118,6 +2268,7 @@ export function Sis2000ComboPage() {
     // Otro producto: no arrastrar nada del anterior (borrador, coberturas marcadas, tablas, proveedores pendientes y
     // cobro por días). Las coberturas se vuelven a proponer desde sus tarifas.
     borradorFilas.current = null;
+    excesoRevisado.current.clear();
     setSearch('');
     setFilasPer({});
     setTablaPlan('');
@@ -2330,12 +2481,23 @@ export function Sis2000ComboPage() {
     ? incluidas
         .filter((v) => !v.calculada)
         .map((v) =>
-          avisoSumaMaximaVacia({
-            nombre: nombreCob(v),
-            sumaMax: numero(v.fila.msumamax),
-            modo: v.fila.modo === 'tasa' ? 'tasa' : 'prima',
-            tasa: numero(v.fila.pprima),
-          }),
+          cobroAuto
+            ? avisoPrimaCero({
+                nombre: nombreCob(v),
+                ccober: v.cobertura.ccobertura,
+                cramo,
+                cobro: cobroFila(v.cobertura.ccobertura, v.fila),
+                sub: subFila(v.cobertura.ccobertura, v.fila),
+                valor: subFila(v.cobertura.ccobertura, v.fila) === 'porcentaje' ? numero(v.fila.pprima) : numero(v.fila.mprima),
+                sumaMax: numero(v.fila.msumamax),
+              })
+            : avisoSumaMaximaVacia({
+                nombre: nombreCob(v),
+                sumaMax: numero(v.fila.msumamax),
+                modo: v.fila.modo === 'tasa' ? 'tasa' : 'prima',
+                tasa: numero(v.fila.pprima),
+                casco: esCasco(v.cobertura.ccobertura, cramo),
+              }),
         )
         .filter((a): a is string => !!a)
     : [];
@@ -2381,11 +2543,20 @@ export function Sis2000ComboPage() {
         if (texto(p0.ctablatar).toUpperCase() !== tablaDe(v.cobertura.ccobertura).toUpperCase()) cambios.push(`«${nombreCob(v)}»: cambia la tabla de precios por edad`);
         if ((orig.bobligatoria !== false) !== filaPer(v.cobertura.ccobertura).obligatoria) cambios.push(`«${nombreCob(v)}»: ahora es ${filaPer(v.cobertura.ccobertura).obligatoria ? 'obligatoria' : 'opcional'}`);
       } else if (!v.calculada) {
+        const cc = v.cobertura.ccobertura;
+        const nuevoPrecio = cobroAuto
+          ? precioParaPayload(cobroFila(cc, v.fila), subFila(cc, v.fila), numero(v.fila.pprima), numero(v.fila.mprima))
+          : { pprima: v.fila.modo === 'tasa' ? numero(v.fila.pprima) : 0, mprima: v.fila.modo === 'prima' ? numero(v.fila.mprima) : 0 };
+        if (cobroAuto) {
+          const antesCobro = cobroDe(comoSeCobra, cc)?.modo ?? cobroSinDato(Number(orig.pprima ?? 0), Number(orig.mprima ?? 0));
+          const ahoraCobro = cobroFila(cc, v.fila);
+          if (antesCobro !== ahoraCobro) cambios.push(`«${nombreCob(v)}»: ahora se cobra como «${ETIQUETA_COBRO[ahoraCobro]}»`);
+        }
         const montos: Array<[string, number, number]> = [
           ['suma mínima', Number(orig.msumamin ?? 0), numero(v.fila.msumamin)],
           ['suma máxima', Number(orig.msumamax ?? 0), numero(v.fila.msumamax)],
-          ['tasa %', Number(orig.pprima ?? 0), v.fila.modo === 'tasa' ? numero(v.fila.pprima) : 0],
-          ['prima fija', Number(orig.mprima ?? 0), v.fila.modo === 'prima' ? numero(v.fila.mprima) : 0],
+          ['tasa %', Number(orig.pprima ?? 0), nuevoPrecio.pprima],
+          ['prima fija', Number(orig.mprima ?? 0), nuevoPrecio.mprima],
         ];
         montos.forEach(([etq, antes, ahora]) => {
           if (antes !== ahora) cambios.push(`«${nombreCob(v)}»: ${etq} ${etq === 'tasa %' ? fmtTasa(antes) : formatoMonto2(antes)} → ${etq === 'tasa %' ? fmtTasa(ahora) : formatoMonto2(ahora)}`);
@@ -2412,8 +2583,14 @@ export function Sis2000ComboPage() {
     const min = numero(v.fila.msumamin);
     const max = numero(v.fila.msumamax);
     const suma = min === max ? `suma asegurada ${cmoneda} ${formatoMonto2(max)}` : `suma asegurada de ${cmoneda} ${formatoMonto2(min)} a ${formatoMonto2(max)}`;
+    if (cobroAuto) {
+      const modoCobro = cobroFila(v.cobertura.ccobertura, v.fila);
+      if (modoCobro === 'general') return `${suma}; tarifa general (la fija la tabla general)`;
+      if (modoCobro === 'sin_prima') return `${suma}; sin prima (sale en la póliza sin cobro)`;
+      if (subFila(v.cobertura.ccobertura, v.fila) === 'tasa_antiguedad') return `${suma}; tasa por antigüedad del plan`;
+    }
     const precio =
-      v.fila.modo === 'tasa'
+      (cobroAuto ? subFila(v.cobertura.ccobertura, v.fila) === 'porcentaje' : v.fila.modo === 'tasa')
         ? `tasa ${fmtTasa(numero(v.fila.pprima))} % (con la suma máxima: ${cmoneda} ${formatoMonto2(primaReferencia(v))})`
         : `prima fija ${cmoneda} ${formatoMonto2(numero(v.fila.mprima))}`;
     return `${suma}; ${precio}`;
@@ -3170,6 +3347,11 @@ export function Sis2000ComboPage() {
                               <Badge variant="actuarial" className="px-2 py-0 text-[10px]">Suma calculada al emitir</Badge>
                             )}
                           </span>
+                          {cobroAuto && esExcesoOpcional(c.ccobertura, cramo) && (
+                            <span className="block text-[11px] text-slate-500">
+                              Incluir exceso de límite (opcional): al marcarla, escribe su suma máxima en «Tarifas y tasas».
+                            </span>
+                          )}
                           {(!v.carga || v.carga.estado === 'cargando') && (
                             <span className="block text-[11px] text-muted-foreground">Leyendo su tarifa…</span>
                           )}
@@ -3443,57 +3625,77 @@ export function Sis2000ComboPage() {
                           </button>
                         </div>
                       </FormField>
-                      <div className="flex flex-col gap-1.5">
-                        <span className="flex items-center gap-1.5 text-[0.78rem] font-bold tracking-wide text-slate-600">
-                          ¿Cómo se cobra? *
-                          <InfoTip text={'Tasa y prima son excluyentes: elige una sola. Tasa = % sobre la suma asegurada (0,5 con 50.000 da 250); prima fija = monto igual para cualquier suma. La otra queda en 0.\nEn Sis2000: maplantar.pprima (tasa) · maplantar.mprima (prima fija)'} />
-                        </span>
-                        <div className="inline-flex rounded-xl border border-border/60 bg-slate-50 p-0.5 text-xs font-semibold" role="radiogroup" aria-label={`Cómo se cobra ${nombreCob(v)}`}>
-                          {(['tasa', 'prima'] as const).map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              role="radio"
-                              aria-checked={f.modo === m}
-                              onClick={() => cambiarFila(cc, { modo: m })}
-                              className={cn(
-                                'flex-1 rounded-lg px-3 py-1.5 transition-colors',
-                                f.modo === m ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-indigo-200' : 'text-slate-500 hover:text-slate-700',
-                              )}
-                            >
-                              {m === 'tasa' ? 'Tasa %' : 'Prima fija'}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="relative">
-                          <Input
-                            type="number"
-                            inputMode="decimal"
-                            min={0}
-                            step="any"
-                            id={`p-valor-${cc}`}
-                            data-cob={cc}
-                            aria-label={f.modo === 'tasa' ? `Tasa % de ${nombreCob(v)}` : `Prima fija de ${nombreCob(v)}`}
-                            value={f.modo === 'tasa' ? f.pprima : f.mprima}
-                            onChange={(e) => cambiarFila(cc, f.modo === 'tasa' ? { pprima: e.target.value } : { mprima: e.target.value })}
-                            className={cn('pr-10', marcarError(f.modo === 'tasa' ? numero(f.pprima) < 0 || numero(f.pprima) > 100 : numero(f.mprima) < 0))}
-                          />
-                          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                            {f.modo === 'tasa' ? '%' : cmoneda}
+                      {cobroAuto ? (
+                        <SelectorCobroCobertura
+                          idValor={`p-valor-${cc}`}
+                          cob={cc}
+                          nombre={nombreCob(v)}
+                          cobro={cobroFila(cc, f)}
+                          sub={subFila(cc, f)}
+                          onCobro={(m) => elegirCobro(cc, f, m)}
+                          onSub={(sm) => elegirSub(cc, sm)}
+                          valor={subFila(cc, f) === 'porcentaje' ? f.pprima : f.mprima}
+                          onValor={(x) => cambiarFila(cc, subFila(cc, f) === 'porcentaje' ? { pprima: x } : { mprima: x })}
+                          moneda={cmoneda}
+                          sinPrimaHabilitado={escrituraCobro}
+                          tasaAntiguedad={esCasco(cc, cramo)}
+                          origen={textoOrigenCobertura(delPlan.has(cc) ? cobroDe(comoSeCobra, cc) : null)}
+                          avisos={delPlan.has(cc) ? (cobroDe(comoSeCobra, cc)?.avisos ?? []) : []}
+                          errorValor={Boolean(marcarError(subFila(cc, f) === 'porcentaje' ? numero(f.pprima) < 0 || numero(f.pprima) > 100 : numero(f.mprima) < 0))}
+                        />
+                      ) : (
+                        <div className="flex flex-col gap-1.5">
+                          <span className="flex items-center gap-1.5 text-[0.78rem] font-bold tracking-wide text-slate-600">
+                            ¿Cómo se cobra? *
+                            <InfoTip text={'Tasa y prima son excluyentes: elige una sola. Tasa = % sobre la suma asegurada (0,5 con 50.000 da 250); prima fija = monto igual para cualquier suma. La otra queda en 0.\nEn Sis2000: maplantar.pprima (tasa) · maplantar.mprima (prima fija)'} />
                           </span>
-                        </div>
-                        <p className="text-[0.72rem] leading-relaxed text-slate-500">
-                          {f.modo === 'tasa'
-                            ? numero(f.pprima) > 0 && numero(f.msumamax) > 0
-                              ? `Con la suma máxima: ${cmoneda} ${formatoMonto2(primaReferencia(v))}.`
-                              : numero(f.pprima) === 0
+                          <div className="inline-flex rounded-xl border border-border/60 bg-slate-50 p-0.5 text-xs font-semibold" role="radiogroup" aria-label={`Cómo se cobra ${nombreCob(v)}`}>
+                            {(['tasa', 'prima'] as const).map((m) => (
+                              <button
+                                key={m}
+                                type="button"
+                                role="radio"
+                                aria-checked={f.modo === m}
+                                onClick={() => cambiarFila(cc, { modo: m })}
+                                className={cn(
+                                  'flex-1 rounded-lg px-3 py-1.5 transition-colors',
+                                  f.modo === m ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-indigo-200' : 'text-slate-500 hover:text-slate-700',
+                                )}
+                              >
+                                {m === 'tasa' ? 'Tasa %' : 'Prima fija'}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="relative">
+                            <Input
+                              type="number"
+                              inputMode="decimal"
+                              min={0}
+                              step="any"
+                              id={`p-valor-${cc}`}
+                              data-cob={cc}
+                              aria-label={f.modo === 'tasa' ? `Tasa % de ${nombreCob(v)}` : `Prima fija de ${nombreCob(v)}`}
+                              value={f.modo === 'tasa' ? f.pprima : f.mprima}
+                              onChange={(e) => cambiarFila(cc, f.modo === 'tasa' ? { pprima: e.target.value } : { mprima: e.target.value })}
+                              className={cn('pr-10', marcarError(f.modo === 'tasa' ? numero(f.pprima) < 0 || numero(f.pprima) > 100 : numero(f.mprima) < 0))}
+                            />
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                              {f.modo === 'tasa' ? '%' : cmoneda}
+                            </span>
+                          </div>
+                          <p className="text-[0.72rem] leading-relaxed text-slate-500">
+                            {f.modo === 'tasa'
+                              ? numero(f.pprima) > 0 && numero(f.msumamax) > 0
+                                ? `Con la suma máxima: ${cmoneda} ${formatoMonto2(primaReferencia(v))}.`
+                                : numero(f.pprima) === 0
+                                  ? SIN_TASA_NI_PRIMA
+                                  : 'Ejemplo: 0.5 = 0,5 % de la suma asegurada.'
+                              : numero(f.mprima) === 0
                                 ? SIN_TASA_NI_PRIMA
-                                : 'Ejemplo: 0.5 = 0,5 % de la suma asegurada.'
-                            : numero(f.mprima) === 0
-                              ? SIN_TASA_NI_PRIMA
-                              : 'Lo mismo para cualquier suma asegurada.'}
-                        </p>
-                      </div>
+                                : 'Lo mismo para cualquier suma asegurada.'}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
                   {(intentoCrear || cobTocadas.has(cc)) && faltasCob(cc).length > 0 && (
@@ -4262,6 +4464,11 @@ export function Sis2000ComboPage() {
                 ? 'Lo anterior quedó en el historial (más abajo) y se puede restaurar.'
                 : 'Ya se puede usar en la emisión. Si elegiste proveedores, cobro por días o mancomunados, se agregaron al plan.'}
             </p>
+            {avisoSinPrima && (
+              <Alert variant="warning" className="mt-2">
+                <p className="text-xs">{avisoSinPrima}</p>
+              </Alert>
+            )}
             {resultadoManc?.estado === 'guardado' && <p className="mt-1 text-xs">Mancomunado guardado en las características del plan.</p>}
             {resultadoManc?.estado === 'desactivado' && <p className="mt-1 text-xs">Mancomunado desactivado: el plan se emite como siempre.</p>}
             {resultadoManc?.estado === 'fallo' && (

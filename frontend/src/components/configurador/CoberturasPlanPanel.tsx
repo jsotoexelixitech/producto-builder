@@ -1,3 +1,4 @@
+import { entenderError } from '@/lib/errores';
 import { useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -25,6 +26,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SectionPanel } from '@/components/ui/section-panel';
 import { cn } from '@/lib/utils';
+import {
+  avisoPrimaCero,
+  cobroDe,
+  cobroPorDefecto,
+  esCasco,
+  ETIQUETA_COBRO,
+  ETIQUETA_SUBMODO,
+  listaSinPrima,
+  mensajeFalloSinPrima,
+  normalizarComoSeCobra,
+  textoOrigenCobertura,
+  type ComoSeCobra,
+  type ModoCobro,
+  type SubModoPrima,
+} from '@/lib/cobro-cobertura';
+import { SelectorCobroCobertura } from './SelectorCobroCobertura';
 import { TablaEditable, type ColumnaEditable, type FilaTexto } from './TablaEditable';
 import { CoberturaPadreHijaAuto } from './CoberturaPadreHija';
 import { CampoMotivo, DialogoConfirmarEscritura, EstadoEscritura, useEscritura } from './EscrituraConfirmada';
@@ -189,7 +206,7 @@ function SelectorCoberturaTarifa({
 
 // ── Cosas y auto ──────────────────────────────────────────────────────────────
 
-const FORM_NUEVA = (): CoberturaPlanForm => ({ ccobertura: '', ctarifa: '', msumamin: '0', msumamax: '', modo: 'prima', valor: '', bobligatoria: false });
+const FORM_NUEVA = (auto = false): CoberturaPlanForm => ({ ccobertura: '', ctarifa: '', msumamin: '0', msumamax: '', modo: 'prima', valor: '', bobligatoria: false, ...(auto ? { cobro: 'con_prima' as const, sub: 'monto' as const } : {}) });
 
 function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, onCambio, nombre }: PropsInternas) {
   const esc = useEscritura();
@@ -198,6 +215,42 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
   const [edicion, setEdicion] = useState<{ k: string; form: CoberturaPlanForm; intento: boolean } | null>(null);
   const [nueva, setNueva] = useState<{ form: CoberturaPlanForm; intento: boolean } | null>(null);
   const [baja, setBaja] = useState<CoberturaPlanFila | null>(null);
+  const auto = familia === 'auto';
+  /** Auto: cómo se cobra cada cobertura según nest-api (null = sin dato: se ve como hoy). */
+  const [info, setInfo] = useState<ComoSeCobra | null>(null);
+  const [avisoSinPrima, setAvisoSinPrima] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInfo(null);
+    if (!auto) return;
+    let vigente = true;
+    api
+      .leerSis2000ComoSeCobra(planId)
+      .then((r) => vigente && setInfo(normalizarComoSeCobra(r)))
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, [auto, planId, plan]);
+
+  /** Segundo paso: PUT sin-prima con la lista completa del plan. Si falla, la cobertura ya se guardó y se avisa. */
+  async function sincronizarSinPrima(ccobertura: string, cobro: ModoCobro) {
+    setAvisoSinPrima(null);
+    if (!auto) return;
+    if (!info) {
+      if (cobro === 'sin_prima') setAvisoSinPrima('No se pudo leer cómo se cobra; recarga antes de marcar «Sin prima».');
+      return;
+    }
+    const actual = info.coberturas.filter((c) => c.modo === 'sin_prima').map((c) => c.ccober).sort().join(',');
+    const lista = listaSinPrima(info, { [ccobertura]: cobro }, [ccobertura]);
+    if (lista.join(',') === actual) return;
+    try {
+      const r = await api.guardarSis2000SinPrima(planId, lista);
+      setInfo(normalizarComoSeCobra(r) ?? (await api.leerSis2000ComoSeCobra(planId).then(normalizarComoSeCobra).catch(() => null)));
+    } catch (e) {
+      setAvisoSinPrima(mensajeFalloSinPrima(entenderError(e, { que: 'las coberturas sin prima' }).mensaje));
+    }
+  }
 
   useEffect(() => {
     const lista = plan && Array.isArray(plan.coberturas) ? (plan.coberturas as Fila[]) : [];
@@ -231,6 +284,7 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
         ok: `Cobertura ${nombre(form.ccobertura)} guardada.`,
         titulo: 'No se pudo guardar la cobertura',
         alTerminar: () => {
+          if (form.cobro) void sincronizarSinPrima(form.ccobertura, form.cobro);
           setFilas((fs) =>
             fs.map((f) =>
               clave(f.ccobertura, f.ctarifa) === edicion.k
@@ -238,8 +292,8 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
                     ...f,
                     msumamin: Number(cuerpo.msumamin),
                     msumamax: Number(cuerpo.msumamax),
-                    mprima: form.modo === 'prima' ? Number(cuerpo.mprima) : null,
-                    pprima: form.modo === 'tasa' ? Number(cuerpo.pprima) : null,
+                    mprima: 'mprima' in cuerpo ? Number(cuerpo.mprima) : null,
+                    pprima: 'pprima' in cuerpo ? Number(cuerpo.pprima) : null,
                   }
                 : f,
             ),
@@ -265,6 +319,7 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
         titulo: 'No se pudo agregar la cobertura',
         duplicado: 'Esa cobertura ya está en el plan con esa tarifa. Edítala en la tabla.',
         alTerminar: () => {
+          if (nueva.form.cobro) void sincronizarSinPrima(nueva.form.ccobertura, nueva.form.cobro);
           const f = nueva.form;
           setFilas((fs) => [
             ...fs,
@@ -315,6 +370,7 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
     <SectionPanel title="Coberturas del plan" description="Qué cubre el plan, con su suma asegurada y su precio: prima fija o tasa % sobre la suma. En automóvil, las coberturas de RCV (daños a personas y a cosas) se cobran completas en la primera cuota cuando el pago es fraccionado." icon={ShieldCheck}>
       <div className="space-y-4 text-xs">
         <EstadoEscritura esc={esc} />
+        {avisoSinPrima && <Alert variant="warning">{avisoSinPrima}</Alert>}
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full min-w-[720px] text-left">
             <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] uppercase text-slate-500">
@@ -338,12 +394,24 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
               )}
               {filas.map((f) => {
                 const k = clave(f.ccobertura, f.ctarifa);
-                const precio = f.mprima != null && f.mprima > 0 ? `${monto(f.mprima)} (prima)` : f.pprima != null && f.pprima > 0 ? `${monto(f.pprima)} %` : '—';
+                const dato = auto ? cobroDe(info, f.ccobertura) : null;
+                const precioPlano = f.mprima != null && f.mprima > 0 ? `${monto(f.mprima)} (prima)` : f.pprima != null && f.pprima > 0 ? `${monto(f.pprima)} %` : '—';
+                const precio =
+                  dato && dato.modo !== 'con_prima'
+                    ? ETIQUETA_COBRO[dato.modo]
+                    : dato && dato.subModo === 'tasa_antiguedad'
+                      ? ETIQUETA_SUBMODO.tasa_antiguedad
+                      : precioPlano;
+                const origen = textoOrigenCobertura(dato);
                 return (
                   <tr key={k} className={cn('border-b border-slate-100 last:border-0', f.iestado !== 'V' && 'text-slate-400')}>
                     <td className="px-3 py-2">
                       {nombre(f.ccobertura)} <span className="font-mono text-slate-500">({f.ccobertura})</span>
                       {f.iestado !== 'V' && <span className="ml-1">(de baja)</span>}
+                      {origen && <span className="block text-[11px] text-slate-500">{origen}</span>}
+                      {dato?.avisos.map((a) => (
+                        <span key={a} className="block text-[11px] text-amber-700">{a}</span>
+                      ))}
                     </td>
                     <td className="px-3 py-2 font-mono">{f.ctarifa}</td>
                     <td className="px-3 py-2 text-right">{monto(f.msumamin)}</td>
@@ -353,7 +421,7 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
                     <td className="px-3 py-2 text-right">
                       {!soloLectura && f.iestado === 'V' && (
                         <span className="inline-flex gap-1">
-                          <Button type="button" variant="ghost" size="sm" disabled={esc.trabajando} onClick={() => { esc.limpiar(); setNueva(null); setEdicion({ k, form: formDeCoberturaPlan(f), intento: false }); }}>
+                          <Button type="button" variant="ghost" size="sm" disabled={esc.trabajando} onClick={() => { esc.limpiar(); setNueva(null); setEdicion({ k, form: formDeCoberturaPlan(f, cobroDe(info, f.ccobertura), auto), intento: false }); }}>
                             <Pencil className="h-3.5 w-3.5" />
                             Editar
                           </Button>
@@ -376,7 +444,7 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
             <p className="font-semibold text-slate-800">
               Editar {nombre(edicion.form.ccobertura)} · tarifa {edicion.form.ctarifa}
             </p>
-            <CamposPrecio idBase="cob-ed" form={edicion.form} errores={erroresEd} onChange={(form) => setEdicion({ ...edicion, form })} />
+            <CamposPrecio idBase="cob-ed" form={edicion.form} errores={erroresEd} onChange={(form) => setEdicion({ ...edicion, form })} auto={auto ? { cramo, escritura: info?.escrituraHabilitada === true, nombre: nombre(edicion.form.ccobertura), dato: cobroDe(info, edicion.form.ccobertura) } : undefined} />
             <div className="flex flex-wrap items-end gap-3">
               <CampoMotivo id="cob-ed-motivo" valor={motivo} onChange={setMotivo} />
               <Button type="button" size="sm" onClick={guardarEdicion} disabled={esc.trabajando}>
@@ -402,10 +470,10 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
                   ccobertura={nueva.form.ccobertura}
                   ctarifa={nueva.form.ctarifa}
                   errores={erroresNueva}
-                  onChange={(v) => setNueva({ ...nueva, form: { ...nueva.form, ...v } })}
+                  onChange={(v) => setNueva({ ...nueva, form: { ...nueva.form, ...v, ...(auto && v.ccobertura !== nueva.form.ccobertura ? { cobro: cobroPorDefecto(v.ccobertura, cramo), sub: 'monto' as const, modo: 'prima' as const } : {}) } })}
                 />
               </div>
-              <CamposPrecio idBase="cob-nueva" form={nueva.form} errores={erroresNueva} onChange={(form) => setNueva({ ...nueva, form })} />
+              <CamposPrecio idBase="cob-nueva" form={nueva.form} errores={erroresNueva} onChange={(form) => setNueva({ ...nueva, form })} auto={auto ? { cramo, escritura: info?.escrituraHabilitada === true, nombre: nombre(nueva.form.ccobertura) || 'la cobertura', dato: null } : undefined} />
               <label className="inline-flex items-center gap-2 text-slate-700">
                 <input type="checkbox" checked={nueva.form.bobligatoria} onChange={(e) => setNueva({ ...nueva, form: { ...nueva.form, bobligatoria: e.target.checked } })} />
                 Obligatoria (el asegurado no puede quitarla)
@@ -423,7 +491,7 @@ function CoberturasCosas({ planId, cramo, familia, plan, catalogo, soloLectura, 
               </div>
             </div>
           ) : (
-            <Button type="button" variant="outline" size="sm" onClick={() => { esc.limpiar(); setEdicion(null); setNueva({ form: FORM_NUEVA(), intento: false }); }}>
+            <Button type="button" variant="outline" size="sm" onClick={() => { esc.limpiar(); setEdicion(null); setNueva({ form: FORM_NUEVA(auto), intento: false }); }}>
               <Plus className="h-3.5 w-3.5" />
               Agregar cobertura
             </Button>
@@ -469,11 +537,14 @@ function CamposPrecio({
   form,
   errores,
   onChange,
+  auto,
 }: {
   idBase: string;
   form: CoberturaPlanForm;
   errores: Partial<Record<keyof CoberturaPlanForm, string>>;
   onChange: (f: CoberturaPlanForm) => void;
+  /** Auto: en lugar de «Cómo se cobra» y el valor, el selector de tres opciones. */
+  auto?: { cramo: number; escritura: boolean; nombre: string; dato: ReturnType<typeof cobroDe> };
 }) {
   const campo = (k: 'msumamin' | 'msumamax' | 'valor', etiqueta: string, ayuda: string) => (
     <div>
@@ -495,6 +566,46 @@ function CamposPrecio({
       )}
     </div>
   );
+  if (auto && form.cobro) {
+    const cobro = form.cobro;
+    const sub: SubModoPrima = form.sub ?? (form.modo === 'tasa' ? 'porcentaje' : 'monto');
+    const valorNum = Number(form.valor.replace(',', '.'));
+    const sumaMax = Number(form.msumamax.replace(',', '.'));
+    const aviso = avisoPrimaCero({
+      nombre: auto.nombre,
+      ccober: form.ccobertura,
+      cramo: auto.cramo,
+      cobro,
+      sub,
+      valor: Number.isFinite(valorNum) ? valorNum : 0,
+      sumaMax: Number.isFinite(sumaMax) ? sumaMax : 0,
+    });
+    return (
+      <div className="grid gap-3 sm:grid-cols-4">
+        {campo('msumamin', 'Suma asegurada mínima', 'Lo menos que se puede asegurar con esta cobertura en el plan. Si es igual a la máxima, la suma es fija. Ejemplo: 1000.\nEn Sis2000: maplantar.msumamin')}
+        {campo('msumamax', 'Suma asegurada máxima', 'Lo más que se puede asegurar con esta cobertura en el plan. En casco la suma sale del vehículo.\nEn Sis2000: maplantar.msumamax')}
+        <div className="sm:col-span-2">
+          <SelectorCobroCobertura
+            idValor={`${idBase}-valor`}
+            cob={form.ccobertura}
+            nombre={auto.nombre}
+            cobro={cobro}
+            sub={sub}
+            onCobro={(m) => onChange({ ...form, cobro: m })}
+            onSub={(s) => onChange({ ...form, cobro: 'con_prima', sub: s, ...(s === 'tasa_antiguedad' ? {} : { modo: s === 'porcentaje' ? 'tasa' : 'prima' }) })}
+            valor={form.valor}
+            onValor={(v) => onChange({ ...form, valor: v })}
+            sinPrimaHabilitado={auto.escritura}
+            origen={textoOrigenCobertura(auto.dato)}
+            avisos={[...(auto.dato?.avisos ?? []), ...(aviso ? [aviso] : [])]}
+            errorValor={Boolean(errores.valor)}
+            tasaAntiguedad={esCasco(form.ccobertura, auto.cramo)}
+          />
+          {errores.valor && <p className="mt-0.5 text-[11px] text-red-700">{errores.valor}</p>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="grid gap-3 sm:grid-cols-4">
       {campo('msumamin', 'Suma asegurada mínima', 'Lo menos que se puede asegurar con esta cobertura en el plan. Si es igual a la máxima, la suma es fija. Ejemplo: 1000.\nEn Sis2000: maplantar.msumamin')}
@@ -509,7 +620,7 @@ function CamposPrecio({
           <option value="tasa">Tasa %</option>
         </select>
       </div>
-      {campo('valor', form.modo === 'tasa' ? 'Tasa %' : 'Prima', form.modo === 'tasa' ? 'Opcional. Porcentaje sobre la suma asegurada, de 0 a 100. Ejemplo: 2 = 2 % de la suma. Vacía o en 0 se graba 0: en RCV se usa la tasa de exceso del tipo y uso.\nEn Sis2000: maplantar.pprima' : 'Opcional. Monto fijo de la prima, sin importar la suma asegurada. Ejemplo: 50. Vacía o en 0 se graba 0: en patrimoniales la prima la fija Técnico o el cotizador al emitir.\nEn Sis2000: maplantar.mprima')}
+      {campo('valor', form.modo === 'tasa' ? 'Tasa %' : 'Prima', form.modo === 'tasa' ? 'Opcional. Porcentaje sobre la suma asegurada, de 0 a 100. Ejemplo: 2 = 2 % de la suma. Vacía o en 0 se graba 0: en RCV de auto rige la prima base de Tipos y uso y el exceso usa la tasa de exceso de Tipos y uso.\nEn Sis2000: maplantar.pprima' : 'Opcional. Monto fijo de la prima, sin importar la suma asegurada. Ejemplo: 50. Vacía o en 0 se graba 0: en patrimoniales la prima la fija Técnico o el cotizador al emitir.\nEn Sis2000: maplantar.mprima')}
     </div>
   );
 }

@@ -736,6 +736,16 @@ export const api = {
   /** bactivo 0 (no borra): el plan vuelve al cálculo de siempre. */
   desactivarSis2000AutoParametro: (planId: string, tipo: TipoAutoParametroApi, motivoCambio?: string) =>
     enviar('DELETE', `${rutaPlanF2(planId)}/auto/${tipo}${motivoCambio ? `?motivo=${encodeURIComponent(motivoCambio)}` : ''}`),
+  /** Cobro por cobertura en auto (tablas de Nexus): cómo se cobra cada cobertura del plan. */
+  leerSis2000ComoSeCobra: (planId: string) => request<unknown>(`${rutaPlanF2(planId)}/auto/como-se-cobra`),
+  /** Reemplaza el conjunto de coberturas «sin prima» del plan (lista completa). */
+  guardarSis2000SinPrima: (planId: string, coberturas: string[], nota?: string) =>
+    request<unknown>(`${rutaPlanF2(planId)}/auto/sin-prima`, { method: 'PUT', body: JSON.stringify(nota ? { coberturas, nota } : { coberturas }) }),
+  /** Porcentaje de casco por cobertura (Amplia 1, Pérdida total 2, Pérdida parcial 28). */
+  leerSis2000FactoresCasco: () => request<unknown>('/core/sis2000/auto/factores-casco'),
+  guardarSis2000FactoresCasco: (factores: Array<{ ccober: string; factor: number }>) =>
+    request<unknown>('/core/sis2000/auto/factores-casco', { method: 'PUT', body: JSON.stringify({ factores }) }),
+  historialSis2000CobroCobertura: (limite = 50) => request<unknown>(`/core/sis2000/auto/cobro-historial?limite=${limite}`),
   /** Coberturas padre e hija con % de suma POR RAMO (separam, grupo EMI): aplica a todos los planes del ramo. 409 si falta la fila EMI. */
   leerSis2000CobDepende: (cramo: number) => request<unknown>(`${rutaRamoF2(cramo)}/cobertura-depende`),
   guardarSis2000CobDepende: (cramo: number, body: CuerpoF2) => enviar('PUT', `${rutaRamoF2(cramo)}/cobertura-depende`, body),

@@ -110,6 +110,43 @@ export class ConfiguradorFase2Service {
     return this.bridge.leerConfigurador(ruta);
   }
 
+  // ── Cobro por cobertura en auto (tablas de Nexus; nest-api guarda su propio historial) ──
+
+  /** Cómo se cobra cada cobertura del plan: tarifa general, con prima o sin prima. */
+  leerComoSeCobra(id: string) {
+    return this.leer(`${this.plan(id).ruta}/auto/como-se-cobra`);
+  }
+
+  /** Reemplaza el conjunto de coberturas sin prima del plan. */
+  guardarSinPrima(id: string, cuerpo: Obj) {
+    this.asegurarConfigurado();
+    const coberturas = Array.isArray(cuerpo.coberturas) ? (cuerpo.coberturas as unknown[]).map(t).filter(Boolean) : null;
+    if (!coberturas) throw new BadRequestException('Envía «coberturas» como lista de códigos.');
+    const nota = t(cuerpo.nota).slice(0, 300);
+    return this.bridge.escribirConfiguradorSobre('PUT', `${this.plan(id).ruta}/auto/sin-prima`, nota ? { coberturas, nota } : { coberturas });
+  }
+
+  leerFactoresCasco() {
+    return this.leer('auto/factores-casco');
+  }
+
+  guardarFactoresCasco(cuerpo: Obj) {
+    this.asegurarConfigurado();
+    const lista = Array.isArray(cuerpo.factores) ? (cuerpo.factores as Obj[]) : null;
+    if (!lista?.length) throw new BadRequestException('Envía «factores» con al menos una cobertura.');
+    const factores = lista.map((f) => ({ ccober: t(f.ccober), factor: Number(f.factor) }));
+    for (const f of factores) {
+      if (!['1', '2', '28'].includes(f.ccober)) throw new BadRequestException('Solo se configuran las coberturas 1, 2 y 28.');
+      if (!(f.factor > 0 && f.factor <= 1.5)) throw new BadRequestException('El porcentaje debe ser mayor que 0 y hasta 150 %.');
+    }
+    return this.bridge.escribirConfiguradorSobre('PUT', 'auto/factores-casco', { factores });
+  }
+
+  historialCobro(limite: unknown) {
+    const n = Math.min(Math.max(Math.trunc(Number(limite)) || 50, 1), 500);
+    return this.leer(`auto/cobro-historial?limite=${n}`);
+  }
+
   // ── Catálogo de ramos ──
 
   /** Ramos con familia, estado, emisión Nexus, cantidad de planes y productos, avisos y secciones (GET ramos). */

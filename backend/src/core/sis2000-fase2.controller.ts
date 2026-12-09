@@ -297,6 +297,35 @@ export class Sis2000Fase2Controller {
 
   // ── Auto configurable: tasa diaria por tipo de vehículo y descuento por deducible (macatvalores) ──
 
+  // Cobro por cobertura: antes de plans/:id/auto/:tipo para que no lo tome como tipo de parámetro
+
+  @Get('plans/:id/auto/como-se-cobra')
+  leerComoSeCobra(@Param('id') id: string) {
+    return this.fase2.leerComoSeCobra(id);
+  }
+
+  @Roles(UserRole.PRODUCT_MANAGER)
+  @Put('plans/:id/auto/sin-prima')
+  guardarSinPrima(@Param('id') id: string, @Body() body: Cuerpo) {
+    return this.fase2.guardarSinPrima(id, separarMotivo(body).cuerpo);
+  }
+
+  @Get('auto/factores-casco')
+  leerFactoresCasco() {
+    return this.fase2.leerFactoresCasco();
+  }
+
+  @Roles(UserRole.PRODUCT_MANAGER)
+  @Put('auto/factores-casco')
+  guardarFactoresCasco(@Body() body: Cuerpo) {
+    return this.fase2.guardarFactoresCasco(separarMotivo(body).cuerpo);
+  }
+
+  @Get('auto/cobro-historial')
+  historialCobro(@Query('limite') limite?: string) {
+    return this.fase2.historialCobro(limite);
+  }
+
   @Get('plans/:id/auto/:tipo')
   leerAutoParametro(@Param('id') id: string, @Param('tipo') tipo: string) {
     return this.fase2.leerAutoParametro(id, tipoAutoParametro(tipo));

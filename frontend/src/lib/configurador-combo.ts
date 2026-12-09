@@ -196,11 +196,19 @@ export function nombreProductoDelPlan(
 
 /**
  * Aviso (no bloqueante) de una cobertura sin suma asegurada máxima. El SIS no la exige: en casco la suma sale del
- * vehículo. Solo se avisa cuando la prima saldría en 0: tasa mayor a 0 aplicada sobre una suma que no existe.
+ * vehículo. Solo se avisa cuando la prima saldría en 0: tasa mayor a 0 aplicada sobre una suma que no existe, fuera de
+ * casco. «Tarifa general» y «Sin prima» nunca avisan (la tarifa general la pone la tabla; sin prima es informativo).
  * Devuelve null si no hay nada que avisar.
  */
-export function avisoSumaMaximaVacia(c: { nombre: string; sumaMax: number; modo: 'tasa' | 'prima'; tasa: number }): string | null {
-  if (c.sumaMax > 0) return null;
+export function avisoSumaMaximaVacia(c: {
+  nombre: string;
+  sumaMax: number;
+  modo: 'tasa' | 'prima' | 'general' | 'sin_prima';
+  tasa: number;
+  /** Cobertura de casco (1, 2, 28): la suma sale del vehículo. */
+  casco?: boolean;
+}): string | null {
+  if (c.sumaMax > 0 || c.casco) return null;
   if (c.modo === 'tasa' && c.tasa > 0) {
     return `«${c.nombre}»: sin suma asegurada máxima, la prima de referencia sale en 0 (la prima es tasa × suma). Puedes guardar así si la suma sale del vehículo o la fija otra cosa; si no, escribe la suma.`;
   }

@@ -916,6 +916,12 @@ export class PartnerBridgeService {
     return respuestaEscritura(body);
   }
 
+  /** PUT a v1/configurador/<ruta> que responde el mismo objeto que el GET (cobro por cobertura): `data` tal cual, sin envoltura. */
+  async escribirConfiguradorSobre(metodo: 'PUT' | 'POST', ruta: string, cuerpo?: unknown, timeoutMs = 60_000): Promise<unknown> {
+    const body = await this.request<Record<string, unknown>>(metodo, `/api/v1/configurador/${ruta.replace(/^\/+/, '')}`, cuerpo, timeoutMs);
+    return leerSobre(body);
+  }
+
   // ── Cobro por días (prima diaria × días) ──
 
   private rutaCobroDias(cramo: number, cplan: string) {
