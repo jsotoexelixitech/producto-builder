@@ -4,8 +4,11 @@
 type Obj = Record<string, unknown>;
 
 const texto = (v: unknown) => (v == null ? '' : String(v).trim());
-/** itiposerv es CHAR(1) en Sis2000: puede ser dígito o letra; vacío = que nest-api use el del catálogo. */
-const tipoServicio = (v: unknown) => (texto(v) === '' ? undefined : texto(v).slice(0, 1));
+/** itiposerv es el código numérico de maserviciosadic (NUMERIC(11)): solo dígitos; vacío o no numérico = que nest-api use el del catálogo o rechace. */
+const tipoServicio = (v: unknown) => {
+  const t = texto(v);
+  return t === '' ? undefined : /^[0-9]{1,11}$/.test(t) ? t.replace(/^0+(?=[0-9])/, '') : t.slice(0, 11);
+};
 const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
 const fecha = (v: unknown) => (texto(v) ? texto(v).slice(0, 10) : undefined);
 

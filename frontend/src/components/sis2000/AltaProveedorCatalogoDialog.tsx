@@ -13,7 +13,8 @@ import {
   altaProveedorToPayload,
   catalogoDesdeAlta,
   mensajeAltaProveedor,
-  OTRO_TIPO,
+  advertenciaDvRif,
+  esClienteExistente,
   validarAltaProveedorForm,
   errorRifBusqueda,
   limpiarRifEntrada,
@@ -38,7 +39,7 @@ interface Props {
 
 /**
  * Registro del servicio de una empresa (p. ej. la grúa) en el catálogo de Sis2000 (maclient_prov). En Sis2000 el proveedor
- * es un servicio de una empresa cliente: se busca por RIF y, si no existe, se crea ahí mismo como cliente (J, G o C).
+ * es un servicio de una empresa cliente: se busca por RIF y, si no existe, se crea ahí mismo como cliente (J o G).
  * Después se asocia al plan como cualquier otro.
  */
 export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Props) {
@@ -49,6 +50,7 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
   const [cliente, setCliente] = useState<ClienteBusqueda | null>(null);
   const [tipos, setTipos] = useState<TipoServicioCatalogo[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [creandoCliente, setCreandoCliente] = useState(false);
   const [formCli, setFormCli] = useState<AltaClienteForm>(ALTA_CLIENTE_VACIA);
@@ -67,6 +69,7 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
   const errorRif = errorRifBusqueda(rif);
   const faltanCli = validarAltaClienteForm(formCli);
   const faltan = validarAltaProveedorForm(form);
+  const avisoDv = advertenciaDvRif(formCli.tipo_documento, formCli.rif);
 
   async function buscar() {
     if (!rif.trim() || errorRif) return;
@@ -83,12 +86,14 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
   }
 
   function elegirCliente(c: ClienteBusqueda) {
+    setAviso(null);
     setCliente(c);
     setForm((f) => ({ ...f, cci_rif: String(c.cci_rif) }));
     setResultados(null);
   }
 
   function abrirCrearCliente() {
+    setAviso(null);
     setFormCli(altaClienteDesdeBusqueda(rif));
     setIntentoCli(false);
     setCreandoCliente(true);
@@ -118,11 +123,16 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
     setError(null);
     try {
       const creado = await api.crearSis2000Cliente(altaClienteToPayload(formCli));
-      elegirCliente(clienteCreadoABusqueda(creado, formCli));
+      const nuevo = clienteCreadoABusqueda(creado, formCli);
+      elegirCliente(nuevo);
       setCreandoCliente(false);
+      // nest-api le graba a la empresa el rol de proveedor del SIS (el que usa el buscador de proveedores del SIS).
+      const avisos = [nuevo.es_proveedor_sis !== false ? 'Empresa registrada como proveedor en Sis2000.' : '', ...(nuevo.advertencias ?? [])].filter(Boolean);
+      setAviso(avisos.join(' ') || null);
     } catch (e) {
-      if ((e as { status?: number } | null)?.status === 409) {
-        // Ya existe (o la bandera de escritura está apagada): se vuelve a buscar para elegirla de la lista.
+      const err = e as { status?: number; message?: string; cuerpo?: { codigo?: string } } | null;
+      if (esClienteExistente(err?.status, err?.cuerpo?.codigo, String(err?.message ?? ''))) {
+        // Ya existe: se vuelve a buscar para elegirla de la lista.
         const texto = `${formCli.tipo_documento}-${formCli.rif.trim()}`;
         setRif(texto);
         try {
@@ -189,6 +199,7 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
         </header>
 
         {error && <Alert variant="warning">{error}</Alert>}
+        {aviso && <Alert variant={aviso.includes('no coincide') ? 'warning' : 'success'}>{aviso}</Alert>}
 
         <div className="space-y-1.5">
           <Label htmlFor="alta-rif">Empresa (RIF)</Label>
@@ -247,6 +258,9 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
                           {c.cid || c.cci_rif}
                           {c.tipo_documento ? ` · ${c.tipo_documento}` : ''}
                         </span>
+                        {c.es_proveedor_sis === false && (
+                          <span className="block text-amber-700">Sin rol de proveedor en el SIS: se agregará al registrar el servicio</span>
+                        )}
                       </button>
                     </li>
                   ))}
@@ -280,11 +294,12 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
                 <Input
                   id="cli-rif"
                   inputMode="numeric"
-                  placeholder="Ej.: 123456789"
-                  maxLength={11}
+                  placeholder="Ej.: 311624457"
+                  maxLength={9}
                   value={formCli.rif}
                   onChange={(e) => setFormCli((f) => ({ ...f, rif: e.target.value.replace(/\D/g, '') }))}
                 />
+                {avisoDv && <p className="mt-1 text-amber-700">{avisoDv}</p>}
               </div>
             </div>
             <div>
@@ -332,7 +347,7 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
               </div>
             </div>
             <div className="mt-2">
-              <Label htmlFor="cli-dir">Dirección</Label>
+              <Label htmlFor="cli-dir">Dirección{formCli.cestado || formCli.cciudad ? ' (obligatoria si eliges estado o ciudad)' : ''}</Label>
               <Input id="cli-dir" maxLength={250} value={formCli.xdireccion} onChange={(e) => setFormCli((f) => ({ ...f, xdireccion: e.target.value }))} />
             </div>
             </details>
@@ -376,25 +391,14 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
             >
               <option value="">Elige…</option>
               {tipos.map((t) => (
-                <option key={t.itiposerv} value={t.itiposerv}>
-                  {t.itiposerv} ({t.cantidad} en el catálogo)
+                <option key={t.itiposerv} value={t.itiposerv} disabled={t.activo === false}>
+                  {t.xdescripcion ? `${t.xdescripcion} (${t.itiposerv})` : t.itiposerv}
+                  {t.activo === false ? ' · no vigente' : ''}
                 </option>
               ))}
-              <option value={OTRO_TIPO}>Otro…</option>
             </select>
+            <p className="mt-1 text-muted-foreground">Lista de servicios de Sis2000; no se pueden inventar códigos.</p>
           </div>
-          {form.tipo === OTRO_TIPO && (
-            <div>
-              <Label htmlFor="alta-tipo-otro">Código del tipo (1 carácter)</Label>
-              <Input
-                id="alta-tipo-otro"
-                maxLength={1}
-                value={form.tipoOtro}
-                onChange={(e) => campoTexto('tipoOtro')(limpiarCodigo1(e.target.value))}
-              />
-              <p className="mt-1 text-muted-foreground">Código que La Mundial usa para este servicio.</p>
-            </div>
-          )}
           <div>
             <Label htmlFor="alta-costo">Costo</Label>
             <Input
@@ -462,9 +466,9 @@ export function AltaProveedorCatalogoDialog({ monedas, onCerrar, onCreado }: Pro
 
 /** Mensaje en español del error (nest-api ya responde en español; si no, uno según el código HTTP). */
 function mensajeError(e: unknown, respaldo: string): string {
-  const err = (e ?? {}) as { status?: number; message?: string };
+  const err = (e ?? {}) as { status?: number; message?: string; cuerpo?: { codigo?: string } };
   const detalle = typeof err.message === 'string' ? err.message : '';
   // Un texto técnico (HTML, "Failed to fetch", JSON) no sirve al usuario: se usa el mensaje del código HTTP.
   const util = detalle && !/^(failed to fetch|network|<|\{)/i.test(detalle.trim()) ? detalle : '';
-  return mensajeAltaProveedor(err.status, util) || respaldo;
+  return mensajeAltaProveedor(err.status, util, err.cuerpo?.codigo) || respaldo;
 }

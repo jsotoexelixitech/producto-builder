@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type InputHTMLAttributes } from 'reac
 import { Building2, Plus, Truck } from 'lucide-react';
 import { api } from '@/lib/api';
 import {
+  avisoMonedaProveedor,
   clavesDelProveedor,
   PROVEEDOR_FORM_VACIO,
   proveedorFormToPayload,
@@ -28,6 +29,8 @@ interface Props {
    * en cuanto llega el planId (al crear el plan en la misma pantalla).
    */
   planId: string | null;
+  /** Moneda del plan (cmoneda), si la pantalla la conoce: con otra moneda del proveedor se avisa que en el SIS no aparecería. */
+  monedaPlan?: string;
   /** Se llama después de agregar, editar o dar de baja (p. ej. para recargar el historial). */
   onCambio?: () => void;
   className?: string;
@@ -53,7 +56,7 @@ const costo = (p: ProveedorPlan) =>
  * Proveedores del plan (maplprov_per) de cualquier ramo (grúa, clínicas, asistencia…). Se asignan al plan y aplican a
  * todas sus coberturas; al emitir, los vigentes se registran en cada póliza. Baja = cerrar la vigencia, nunca borrar.
  */
-export function ProveedoresPlanPanel({ planId, onCambio, className }: Props) {
+export function ProveedoresPlanPanel({ planId, monedaPlan, onCambio, className }: Props) {
   const [datos, setDatos] = useState<ProveedoresPlanRespuesta | null>(null);
   const [error, setError] = useState<ErrorEntendible | string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -289,6 +292,9 @@ export function ProveedoresPlanPanel({ planId, onCambio, className }: Props) {
     const desc = String(fila.xdescripcion ?? '').trim();
     return [tipo && `tipo ${tipo}`, desc].filter(Boolean).join(' · ');
   })();
+
+  /** En el SIS solo se escogen proveedores con la moneda del plan: con otra moneda no aparecería. */
+  const avisoMoneda = elegido ? avisoMonedaProveedor(form.cmoneda, monedaPlan) : null;
 
   const campo = (k: keyof ProveedorPlanForm, label: string, extra?: InputHTMLAttributes<HTMLInputElement>) => (
     <div>
@@ -574,6 +580,7 @@ export function ProveedoresPlanPanel({ planId, onCambio, className }: Props) {
                 campo('cmoneda', 'Moneda', { maxLength: 4 })
               )}
             </div>
+            {avisoMoneda && <Alert variant="warning">{avisoMoneda}</Alert>}
             {servicioCatalogo && (
               <p className="text-muted-foreground">
                 Servicio en el catálogo: <strong>{servicioCatalogo}</strong>. Se copia a cada póliza que se emita con este plan.

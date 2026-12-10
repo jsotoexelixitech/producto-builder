@@ -568,7 +568,7 @@ export function Sis2000PlanFormPage() {
       )}
 
       {/* Visible también antes de crear el plan: lo elegido queda pendiente y se agrega al crearlo. */}
-      <ProveedoresPlanPanel planId={planId} onCambio={() => setVersion((v) => v + 1)} />
+      <ProveedoresPlanPanel planId={planId} monedaPlan={datosJson.cmoneda} onCambio={() => setVersion((v) => v + 1)} />
       <CobroDiasPanel planId={planId} coberturas={datosJson.coberturas} cmonedaDefault={datosJson.cmoneda} />
       {planId && (
         <>

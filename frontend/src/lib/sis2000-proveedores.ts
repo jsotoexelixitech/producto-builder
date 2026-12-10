@@ -101,10 +101,19 @@ export interface ClienteBusqueda {
   cid: string;
   xcliente: string;
   tipo_documento: string;
+  /** false = la empresa existe pero el SIS no la ve como proveedor (nest-api le graba el rol al registrar el servicio). */
+  es_proveedor_sis?: boolean;
+  /** Avisos que no bloquean (p. ej. el dígito verificador no cuadra). Solo vienen al crear la empresa. */
+  advertencias?: string[];
 }
 
+/** Tipo de servicio del catálogo de Sis2000 (maserviciosadic). */
 export interface TipoServicioCatalogo {
+  /** Código numérico (cservicio), como texto. */
   itiposerv: string;
+  xdescripcion?: string;
+  /** false = no vigente en el SIS: se muestra pero no se puede elegir. */
+  activo?: boolean;
   cantidad: number;
 }
 
@@ -122,28 +131,27 @@ export interface ProveedorCatalogoCreado {
 export interface AltaProveedorForm {
   cci_rif: string;
   xdescripcion: string;
-  /** Código elegido del selector, o OTRO_TIPO para escribir uno nuevo en `tipoOtro`. */
+  /** Código numérico del servicio elegido en el selector (catálogo maserviciosadic). */
   tipo: string;
-  tipoOtro: string;
   mcostoext: string;
   cmoneda: string;
   imodalidad: string;
 }
 
-export const OTRO_TIPO = '__otro__';
-
 export const ALTA_PROVEEDOR_VACIA = (): AltaProveedorForm => ({
   cci_rif: '',
   xdescripcion: '',
   tipo: '',
-  tipoOtro: '',
   mcostoext: '',
   cmoneda: '$',
   imodalidad: '',
 });
 
-/** Tipo de servicio efectivo del formulario (un carácter). */
-export const tipoServicioDeAlta = (f: AltaProveedorForm) => (f.tipo === OTRO_TIPO ? f.tipoOtro : f.tipo).trim();
+/** Tipo de servicio del formulario: el código numérico elegido. */
+export const tipoServicioDeAlta = (f: AltaProveedorForm) => f.tipo.trim();
+
+/** Código de maserviciosadic: entero positivo de hasta 11 dígitos. */
+const CODIGO_SERVICIO = /^[1-9][0-9]{0,10}$/;
 
 /** RIF/cédula mientras se escribe: letra inicial (V, E, J, G, P, C), dígitos y guiones; máximo 12 caracteres. */
 export function limpiarRifEntrada(texto: string): string {
@@ -172,13 +180,12 @@ export function validarAltaProveedorForm(f: AltaProveedorForm): string[] {
   const desc = f.xdescripcion.trim();
   if (!desc) e.push('Escribe la descripción del servicio.');
   else if (desc.length > 120) e.push('La descripción no puede pasar de 120 caracteres.');
-  if (tipoServicioDeAlta(f).length !== 1) e.push('Elige el tipo de servicio (un solo carácter).');
+  if (!CODIGO_SERVICIO.test(tipoServicioDeAlta(f))) e.push('Elige el tipo de servicio de la lista.');
   const costo = f.mcostoext.trim();
   if (costo !== '' && !(Number(costo) >= 0)) e.push('El costo debe ser un número mayor o igual a 0.');
   else if (costo !== '' && !/^\d{1,12}(\.\d{1,2})?$/.test(costo)) e.push('El costo admite hasta 12 dígitos y 2 decimales.');
   if (f.cmoneda.trim().length > 4) e.push('La moneda tiene máximo 4 caracteres.');
   if (f.imodalidad.trim().length > 1) e.push('La modalidad es un solo carácter.');
-  if (tipoServicioDeAlta(f) && !/^[A-Za-z0-9]$/.test(tipoServicioDeAlta(f))) e.push('El tipo de servicio es una letra o un número.');
   return e;
 }
 
@@ -205,9 +212,13 @@ export function catalogoDesdeAlta(cliente: ClienteBusqueda, creado: ProveedorCat
 }
 
 /** Texto en español para los errores del alta (400/409/403) cuando nest-api no trae uno propio. */
-export function mensajeAltaProveedor(status: number | undefined, detalle: string): string {
+export const MSG_ESCRITURA_DESACTIVADA = 'La escritura de proveedores está desactivada en este ambiente.';
+
+export function mensajeAltaProveedor(status: number | undefined, detalle: string, codigo?: string): string {
+  // 403 con la bandera apagada: el texto de nest-api habla de variables de entorno, no del usuario.
+  if (status === 403 && (codigo === 'ESCRITURA_DESACTIVADA' || /desactivada/i.test(detalle))) return MSG_ESCRITURA_DESACTIVADA;
   if (detalle.trim()) return detalle.trim();
-  if (status === 409) return 'Ya existe un proveedor igual para esa empresa, o la escritura del catálogo está desactivada.';
+  if (status === 409) return 'Ya existe un proveedor igual para esa empresa.';
   if (status === 400) return 'Revisa los datos: la empresa debe existir como cliente en Sis2000.';
   if (status === 403) return 'No tienes permiso para dar de alta proveedores.';
   return 'No se pudo crear el proveedor en el catálogo.';
@@ -218,8 +229,43 @@ export function mensajeAltaProveedor(status: number | undefined, detalle: string
 export const TIPOS_DOCUMENTO_EMPRESA = [
   { codigo: 'J', nombre: 'J · Persona jurídica' },
   { codigo: 'G', nombre: 'G · Gobierno' },
-  { codigo: 'C', nombre: 'C · Consejo comunal / comuna' },
 ] as const;
+
+/** El 409 del alta de cliente significa «ya existe» solo si nest-api lo marca así (o su texto lo dice). */
+export const esClienteExistente = (status: number | undefined, codigo: string | undefined, detalle: string) =>
+  status === 409 && (codigo === 'CLIENTE_EXISTE' || /ya existe como cliente/i.test(detalle));
+
+const VALOR_LETRA_RIF: Record<string, number> = { V: 1, E: 2, J: 3, P: 4, G: 5 };
+const PESOS_RIF = [3, 2, 7, 6, 5, 4, 3, 2];
+
+/** Dígito verificador del RIF (módulo 11 del SENIAT); null si la letra o los 8 dígitos no sirven. */
+export function dvRif(letra: string, ocho: string): number | null {
+  const v = VALOR_LETRA_RIF[letra.trim().toUpperCase()];
+  if (v === undefined || !/^[0-9]{8}$/.test(ocho)) return null;
+  const suma = v * 4 + [...ocho].reduce((a, c, i) => a + Number(c) * PESOS_RIF[i], 0);
+  const dv = 11 - (suma % 11);
+  return dv >= 10 ? 0 : dv;
+}
+
+export const MSG_DV_RIF = 'El dígito verificador no coincide; revisa el RIF.';
+
+/** Aviso (no bloquea) si el último dígito del RIF no es el verificador de los 8 anteriores; null si cuadra o no se puede calcular. */
+export function advertenciaDvRif(tipo: string, rif: string): string | null {
+  const dig = rif.replace(/\D/g, '');
+  if (dig.length !== 9) return null;
+  const dv = dvRif(tipo, dig.slice(0, 8));
+  return dv !== null && dv !== Number(dig[8]) ? MSG_DV_RIF : null;
+}
+
+/** Aviso del plan: en el SIS solo se escogen proveedores con la moneda del plan (todas las variantes de Bs cuentan igual). */
+export function avisoMonedaProveedor(monedaProveedor: string | null | undefined, monedaPlan: string | null | undefined): string | null {
+  const a = String(monedaProveedor ?? '').trim();
+  const b = String(monedaPlan ?? '').trim();
+  if (!a || !b) return null;
+  const local = (m: string) => /^bs/i.test(m);
+  if ((local(a) && local(b)) || a.toUpperCase() === b.toUpperCase()) return null;
+  return `Este proveedor cobra en ${a}; el plan está en ${b}. En el SIS no aparecería en este plan.`;
+}
 
 export interface AltaClienteForm {
   tipo_documento: string;
@@ -236,30 +282,30 @@ export const ALTA_CLIENTE_VACIA: AltaClienteForm = {
   tipo_documento: 'J', rif: '', xcliente: '', xcorreo: '', xtelefono: '', cestado: '', cciudad: '', xdireccion: '',
 };
 
-/** Prellena el formulario con el RIF que se buscó (J-12345678-9): letra J/G/C (J si no trae) y número. */
+/** Prellena el formulario con el RIF que se buscó (J-12345678-9): letra J/G (J si no trae otra) y número. */
 export function altaClienteDesdeBusqueda(rifBuscado: string): AltaClienteForm {
   const t = rifBuscado.trim().toUpperCase();
   const letra = t.match(/^[A-Z]/)?.[0] ?? '';
   const digitos = t.replace(/\D/g, '');
-  return { ...ALTA_CLIENTE_VACIA, tipo_documento: ['J', 'G', 'C'].includes(letra) ? letra : 'J', rif: digitos };
+  return { ...ALTA_CLIENTE_VACIA, tipo_documento: ['J', 'G'].includes(letra) ? letra : 'J', rif: digitos };
 }
 
 /** Errores del formulario de cliente (vacío = válido). Mismo criterio de RIF que la búsqueda. */
 export function validarAltaClienteForm(f: AltaClienteForm): string[] {
   const e: string[] = [];
-  if (!['J', 'G', 'C'].includes(f.tipo_documento)) e.push('Elige el tipo de documento: J, G o C.');
-  const errRif = errorRifBusqueda(`${f.tipo_documento}-${f.rif.trim()}`);
+  if (!['J', 'G'].includes(f.tipo_documento)) e.push('Elige el tipo de documento: J o G.');
   if (!f.rif.trim()) e.push('Escribe el número de RIF, con el dígito verificador.');
-  else if (errRif) e.push(errRif);
+  else if (!/^[0-9]{9}$/.test(f.rif.trim())) e.push('El RIF debe tener 9 dígitos: 8 del número más el dígito verificador.');
   const nombre = f.xcliente.trim();
   if (!nombre) e.push('Escribe la razón social.');
   else if (nombre.length > 250) e.push('La razón social no puede pasar de 250 caracteres.');
   const correo = f.xcorreo.trim();
   // Correo, teléfono, estado, ciudad y dirección son opcionales (el SP solo los graba si vienen); si vienen, se validan.
-  if (correo && (correo.length > 100 || !/^[^s@]+@[^s@]+.[^s@]+$/.test(correo))) e.push('El correo no es válido.');
+  if (correo && (correo.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo))) e.push('El correo no es válido.');
   const tel = f.xtelefono.replace(/\D/g, '');
   if (tel && (tel.length < 10 || tel.length > 11)) e.push('El teléfono debe tener 10 u 11 dígitos.');
   if (f.xdireccion.trim().length > 250) e.push('La dirección no puede pasar de 250 caracteres.');
+  if (!f.xdireccion.trim() && (f.cestado || f.cciudad)) e.push('Para guardar estado y ciudad escribe también la dirección.');
   return e;
 }
 
@@ -286,6 +332,8 @@ export function clienteCreadoABusqueda(r: Partial<ClienteBusqueda>, f: AltaClien
     cid: String(r.cid ?? '').trim(),
     xcliente: String(r.xcliente ?? f.xcliente).trim(),
     tipo_documento: String(r.tipo_documento ?? f.tipo_documento).trim() || f.tipo_documento,
+    ...(r.es_proveedor_sis !== undefined ? { es_proveedor_sis: r.es_proveedor_sis } : {}),
+    ...(Array.isArray(r.advertencias) && r.advertencias.length ? { advertencias: r.advertencias.map(String) } : {}),
   };
 }
 

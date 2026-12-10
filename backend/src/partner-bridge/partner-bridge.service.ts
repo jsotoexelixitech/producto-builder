@@ -1101,6 +1101,7 @@ export class PartnerBridgeService {
     const parsed = (await res.json().catch(() => ({}))) as NestEnvelope & {
       statusCode?: number;
       advertencias?: unknown;
+      codigo?: unknown;
     };
 
     if (!res.ok || parsed.status === false) {
@@ -1111,7 +1112,7 @@ export class PartnerBridgeService {
       const dataAdv =
         parsed.data && typeof parsed.data === 'object' ? (parsed.data as { advertencias?: unknown }).advertencias : undefined;
       const advertencias = Array.isArray(parsed.advertencias) ? parsed.advertencias : Array.isArray(dataAdv) ? dataAdv : undefined;
-      this.throwNestHttpError(res.status, message, advertencias);
+      this.throwNestHttpError(res.status, message, advertencias, typeof parsed.codigo === 'string' ? parsed.codigo : undefined);
     }
 
     return parsed as T;
@@ -1135,7 +1136,7 @@ export class PartnerBridgeService {
     return err.message;
   }
 
-  private throwNestHttpError(status: number, message: string | string[], advertencias?: unknown[]): never {
+  private throwNestHttpError(status: number, message: string | string[], advertencias?: unknown[], codigo?: string): never {
     if (status === 502 || status === 503 || status === 504) {
       throw new BadGatewayException(message);
     }
@@ -1152,6 +1153,8 @@ export class PartnerBridgeService {
         statusCode: status,
         error: HttpException.createBody('', message, status).error,
         ...(advertencias?.length ? { advertencias } : {}),
+        // Código estable de nest-api (p. ej. ESCRITURA_DESACTIVADA, CLIENTE_EXISTE) para que el front no deduzca por el texto.
+        ...(codigo ? { codigo } : {}),
       },
       status,
     );
