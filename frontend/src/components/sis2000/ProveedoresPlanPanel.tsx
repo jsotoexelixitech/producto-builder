@@ -187,7 +187,9 @@ export function ProveedoresPlanPanel({ planId, monedaPlan, onCambio, className }
   function elegir(p: ProveedorCatalogo) {
     setElegido(p);
     const claves = clavesDelProveedor(p);
-    setForm((f) => ({ ...f, cci_rif: String(p.cci_rif), cclave_num: String(claves[0] ?? f.cclave_num) }));
+    // La moneda del catálogo manda (el SIS la copia de ahí): se prellena para que el aviso compare la real.
+    const monedaCat = String(p.claves.find((c) => c.cclave_num == claves[0])?.cmoneda ?? p.claves[0]?.cmoneda ?? '').trim();
+    setForm((f) => ({ ...f, cci_rif: String(p.cci_rif), cclave_num: String(claves[0] ?? f.cclave_num), cmoneda: monedaCat || f.cmoneda }));
     setQ('');
   }
 
