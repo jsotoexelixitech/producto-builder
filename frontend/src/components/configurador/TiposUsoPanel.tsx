@@ -188,9 +188,15 @@ export function TiposUsoPanel({ cramo, soloLectura, onCambio }: { cramo: number;
             <p className="font-bold">Estos valores son del ramo: afectan a todos sus planes.</p>
             <p className="mt-1">
               {planes.length
-                ? `Planes vigentes del ramo ${cramo} que cambian si guardas aquí (${planes.length}): ${planes.join(', ')}.`
+                ? `Si guardas un cambio, aplica a los ${planes.length} planes vigentes del ramo ${cramo}.`
                 : `Cualquier cambio aplica a todos los planes del ramo ${cramo}.`}
             </p>
+            {planes.length > 0 && (
+              <details className="mt-1">
+                <summary className="inline-flex min-h-6 cursor-pointer items-center font-semibold underline underline-offset-2">Ver qué planes son</summary>
+                <p className="mt-1 max-h-32 overflow-y-auto">{planes.join(', ')}</p>
+              </details>
+            )}
           </div>
         </div>
 

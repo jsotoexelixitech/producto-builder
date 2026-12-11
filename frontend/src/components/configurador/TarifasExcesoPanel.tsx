@@ -155,16 +155,24 @@ export function TarifasExcesoPanel({ soloLectura, onCambio }: { soloLectura?: bo
         <div role="note" className="alert-banner border-amber-300 bg-amber-50 text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div className="flex-1 space-y-1">
-            <p className="font-bold">No es la «Tasa de exceso %» de RCV.</p>
+            <p className="font-bold">Esta no es la tasa que se cobra hoy por exceso de límite.</p>
             <p>
-              La de RCV va por tipo y uso del vehículo, se edita en «Tipo y uso del vehículo» y la usa la cotización de RCV cuando el plan no
-              fija prima ni tasa (En Sis2000: macattip.ptasaexc). Esta va por clase y grupo y la usan los cálculos de Auto/Casco de Sis2000:
-              si no viene prima de exceso, la prima es la suma del exceso × la tasa / 100 (En Sis2000: PRTARIFA_EXCESO.PTASA_EXCESO).
+              Las cotizaciones de Nexus no usan esta tabla. Para cambiar lo que se cobra hoy por exceso de límite, edita la «Tasa de exceso %»
+              en la pestaña «Tipos y uso».
             </p>
-            <p>
-              El código lo trae cada vehículo del catálogo INMA (En Sis2000: mainma.ctarifa_exceso) y viaja en la cotización y la emisión de
-              Auto; en flotas se toma el código del uso del vehículo.
-            </p>
+            <details>
+              <summary className="inline-flex min-h-6 cursor-pointer items-center font-semibold underline underline-offset-2">Ver detalle técnico</summary>
+              <div className="mt-1 space-y-1">
+                <p>
+                  Esta tabla va por clase y grupo del vehículo y la leen otros cálculos de Auto/Casco de Sis2000: si no viene prima de exceso,
+                  la prima es la suma del exceso × la tasa / 100 (En Sis2000: PRTARIFA_EXCESO.PTASA_EXCESO).
+                </p>
+                <p>
+                  El código lo trae cada vehículo del catálogo INMA (En Sis2000: mainma.ctarifa_exceso). La tasa por tipo y uso es
+                  macattip.ptasaexc.
+                </p>
+              </div>
+            </details>
           </div>
         </div>
 
