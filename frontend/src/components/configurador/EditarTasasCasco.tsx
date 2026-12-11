@@ -136,7 +136,9 @@ export function EditarTasasCasco({ cramo, editable, tasas, rangos, factores, onA
     setTrabajando(true);
     setError(null);
     try {
-      const r = (await api.aplicarEdicionSis2000Casco(cramo, cuerpo() as unknown as Record<string, unknown>)) as Obj;
+      const resp = (await api.aplicarEdicionSis2000Casco(cramo, cuerpo() as unknown as Record<string, unknown>)) as Obj;
+      // nest-api responde { edicion: { id, celdas_cambiadas, … }, avisos }.
+      const r = ((resp?.edicion as Obj | undefined) ?? resp) as Obj;
       setResumen(false);
       setMotivo('');
       setIntento(false);
@@ -150,7 +152,8 @@ export function EditarTasasCasco({ cramo, editable, tasas, rangos, factores, onA
       if (esNoImplementado(e)) setAviso({ tipo: 'info', texto: NO_HABILITADA });
       else if (c && c.codigo === 'VERSION_SYSIP_EN_CURSO') {
         const n = texto(c.numero ?? c.version_numero ?? c.version);
-        setAviso({ tipo: 'warning', texto: `Hay un cambio de tasas en curso en SysIP${n ? ` (versión Nº ${n})` : ''}. Espera a que se aplique o se cancele.` });
+        const delServidor = typeof c.message === 'string' && c.message.includes('SysIP') ? c.message : '';
+        setAviso({ tipo: 'warning', texto: delServidor || `Hay un cambio de tasas en curso en SysIP${n ? ` (versión Nº ${n})` : ''}. Espera a que se aplique o se cancele.` });
       } else setError(entenderError(e, { titulo: 'No se pudieron aplicar los cambios' }));
     } finally {
       setTrabajando(false);
@@ -177,7 +180,7 @@ export function EditarTasasCasco({ cramo, editable, tasas, rangos, factores, onA
       } else if (e instanceof ApiError && e.status === 409 && c && Array.isArray(c.conflictos)) setDeshaciendo({ ...d, conflictos: c.conflictos });
       else if (c && c.codigo === 'VERSION_SYSIP_EN_CURSO') {
         setDeshaciendo(null);
-        setAviso({ tipo: 'warning', texto: 'Hay un cambio de tasas en curso en SysIP. Espera a que se aplique o se cancele.' });
+        setAviso({ tipo: 'warning', texto: typeof c.message === 'string' && c.message.includes('SysIP') ? c.message : 'Hay un cambio de tasas en curso en SysIP. Espera a que se aplique o se cancele.' });
       } else {
         setDeshaciendo(null);
         setError(entenderError(e, { titulo: 'No se pudo deshacer la edición' }));
