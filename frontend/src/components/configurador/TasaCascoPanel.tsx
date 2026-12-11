@@ -28,6 +28,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SectionPanel } from '@/components/ui/section-panel';
 import { cn } from '@/lib/utils';
+import {
+  avisoPlanesPropios,
+  coberturasDisponibles,
+  etiquetaCoberturaCasco,
+  filtrarPorCobertura,
+  planesPropios,
+  tarifaGeneralCasco,
+} from '@/lib/tarifa-general-casco';
 import { DialogoConfirmarEscritura, EstadoEscritura, useEscritura } from './EscrituraConfirmada';
 
 type Fila = Record<string, unknown>;
@@ -51,7 +59,6 @@ const TITULOS: Record<string, string> = {
   nfactor: 'Factor',
   xtipo: 'Clase',
 };
-const NOMBRE_COBERTURA: Record<string, string> = { '1': 'Amplia', '2': 'Pérdida total', '28': 'Pérdida parcial' };
 
 const columnasDe = (filas: Fila[]) => Object.keys(filas[0] ?? {}).filter((k) => !OCULTAS.has(k));
 const valor = (v: unknown) => {
@@ -62,9 +69,8 @@ const valor = (v: unknown) => {
     ? n.toLocaleString('es-VE', { maximumFractionDigits: 6 })
     : String(v).trim();
 };
-const unicos = (filas: Fila[], k: string) => [...new Set(filas.map((f) => texto(f[k])).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
-const filtrar = (filas: Fila[], plan: string, cober: string) =>
-  filas.filter((f) => (!plan || !('cplan' in f) || texto(f.cplan) === plan) && (!cober || !('ccober' in f) || texto(f.ccober) === cober));
+/** La columna Plan no se muestra: solo se ve la tarifa general. */
+const columnasDe2 = (filas: Fila[]) => columnasDe(filas).filter((c) => c !== 'cplan');
 
 const describirVersion = (v: VersionCasco) => {
   if (v.origen === 'RESTAURACION') return 'Restauración de una versión anterior';
@@ -90,8 +96,7 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
   const [historial, setHistorial] = useState<VersionCasco[]>([]);
   const [errorCarga, setErrorCarga] = useState<ErrorEntendible | null>(null);
   const [noDisponibleCarga, setNoDisponibleCarga] = useState(false);
-  const [tabla, setTabla] = useState<'tasas' | 'factores' | 'rangos' | 'planes'>('tasas');
-  const [plan, setPlan] = useState('');
+  const [tabla, setTabla] = useState<'tasas' | 'factores' | 'rangos'>('tasas');
   const [cober, setCober] = useState('');
   const [form, setForm] = useState<AjusteCascoForm | null>(null);
   const [intento, setIntento] = useState(false);
@@ -121,11 +126,22 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
     cargar();
   }, [cargar]);
 
-  const filas = useMemo(() => (datos ? (datos[tabla] as Fila[]) : []), [datos, tabla]);
-  const planes = useMemo(() => unicos(filas, 'cplan'), [filas]);
-  const coberturas = useMemo(() => unicos(filas, 'ccober'), [filas]);
-  const visibles = useMemo(() => filtrar(filas, plan, cober), [filas, plan, cober]);
-  const columnas = useMemo(() => columnasDe(visibles), [visibles]);
+  const generales = useMemo(
+    () => ({
+      tasas: tarifaGeneralCasco(datos?.tasas ?? []),
+      factores: tarifaGeneralCasco(datos?.factores ?? []),
+      rangos: tarifaGeneralCasco(datos?.rangos ?? []),
+    }),
+    [datos],
+  );
+  const avisoPropios = useMemo(
+    () => avisoPlanesPropios(planesPropios([...(datos?.tasas ?? []), ...(datos?.factores ?? []), ...(datos?.rangos ?? []), ...(datos?.planes ?? [])])),
+    [datos],
+  );
+  const filas = generales[tabla].filas as Fila[];
+  const coberturas = useMemo(() => coberturasDisponibles(filas), [filas]);
+  const visibles = useMemo(() => filtrarPorCobertura(filas, cober) as Fila[], [filas, cober]);
+  const columnas = useMemo(() => columnasDe2(visibles), [visibles]);
   const restaurables = historial.filter((v) => v.situacion === 'HISTORICA' || v.situacion === 'VIGENTE' || v.estado === 'APLICADA');
   const puedeEscribir = !soloLectura && Boolean(datos?.versionado);
   const errores = form && intento ? validarAjusteCasco(form) : {};
@@ -467,7 +483,7 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
                         ))}
                       </dl>
                     )}
-                    {vista.detalle.length > 0 && <TablaSoloLectura filas={vista.detalle.slice(0, 50)} />}
+                    {vista.detalle.length > 0 && <TablaSoloLectura filas={vista.detalle.slice(0, 50)} columnas={columnasDe2(vista.detalle)} />}
                     {vista.detalle.length > 50 && <p className="text-slate-500">Se muestran 50 de {vista.detalle.length} tasas.</p>}
                   </div>
                 )}
@@ -481,7 +497,6 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
                     ['tasas', 'Tasas por antigüedad'],
                     ['factores', 'Factores por tipo y uso'],
                     ['rangos', 'Rangos de suma'],
-                    ['planes', 'Planes que la usan'],
                   ] as const
                 ).map(([id, t]) => (
                   <button
@@ -491,27 +506,18 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
                     aria-current={id === tabla ? 'page' : undefined}
                     className={cn('rounded-lg px-3 py-1.5 font-semibold', id === tabla ? 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200' : 'text-slate-600 hover:bg-slate-50')}
                   >
-                    {t} ({(datos[id] as Fila[]).length})
+                    {t} ({generales[id].filas.length})
                   </button>
                 ))}
               </nav>
+              {avisoPropios && <p role="note" className="text-slate-600">{avisoPropios}</p>}
               <div className="flex flex-wrap gap-3">
-                {planes.length > 1 && (
-                  <select aria-label="Plan" className="h-9 rounded-md border border-border bg-background px-2 text-xs" value={plan} onChange={(e) => setPlan(e.target.value)}>
-                    <option value="">Todos los planes</option>
-                    {planes.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                )}
                 {coberturas.length > 1 && (
                   <select aria-label="Cobertura" className="h-9 rounded-md border border-border bg-background px-2 text-xs" value={cober} onChange={(e) => setCober(e.target.value)}>
                     <option value="">Todas las coberturas</option>
                     {coberturas.map((c) => (
                       <option key={c} value={c}>
-                        {c} {NOMBRE_COBERTURA[c] ? `· ${NOMBRE_COBERTURA[c]}` : ''}
+                        {etiquetaCoberturaCasco(c)}
                       </option>
                     ))}
                   </select>
@@ -520,7 +526,7 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
               {visibles.length ? (
                 <>
                   <TablaSoloLectura filas={visibles.slice(0, MAX_FILAS)} columnas={columnas} />
-                  {visibles.length > MAX_FILAS && <p className="text-slate-500">Se muestran {MAX_FILAS} de {visibles.length} filas: filtra por plan o cobertura.</p>}
+                  {visibles.length > MAX_FILAS && <p className="text-slate-500">Se muestran {MAX_FILAS} de {visibles.length} filas: filtra por cobertura.</p>}
                 </>
               ) : (
                 <p className="text-slate-500">No hay filas en esta tabla para el ramo {cramo}.</p>
@@ -597,7 +603,7 @@ function TablaSoloLectura({ filas, columnas }: { filas: Fila[]; columnas?: strin
             <tr key={i} className="border-b border-slate-100 last:border-0">
               {cols.map((c) => (
                 <td key={c} className="px-2 py-1.5">
-                  {c === 'ccober' && NOMBRE_COBERTURA[texto(f[c])] ? `${texto(f[c])} · ${NOMBRE_COBERTURA[texto(f[c])]}` : valor(f[c])}
+                  {c === 'ccober' ? etiquetaCoberturaCasco(f[c]) : valor(f[c])}
                 </td>
               ))}
             </tr>
