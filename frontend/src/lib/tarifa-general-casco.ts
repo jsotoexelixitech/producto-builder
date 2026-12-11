@@ -7,11 +7,13 @@ export const esTarifaGeneral = (f: FilaCasco) => !('cplan' in f) || txt(f.cplan)
 
 export const NOMBRE_COBERTURA_CASCO: Record<string, string> = { '1': 'Amplia', '2': 'Pérdida total', '28': 'Pérdida parcial' };
 
-/** ccober 'N' = vale para las tres coberturas. */
+/** ccober 'N' (tasas) o '0' (rangos de suma) = vale para las tres coberturas. */
+const esTodas = (v: unknown) => ['N', '0'].includes(txt(v).toUpperCase());
+
 export function etiquetaCoberturaCasco(v: unknown): string {
   const c = txt(v);
   if (c === '') return '—';
-  if (c.toUpperCase() === 'N') return 'Todas';
+  if (esTodas(c)) return 'Todas';
   return NOMBRE_COBERTURA_CASCO[c] ? `${c} · ${NOMBRE_COBERTURA_CASCO[c]}` : c;
 }
 
@@ -32,14 +34,14 @@ export function planesPropios(filas: FilaCasco[]): string[] {
   return [...new Set(filas.filter((f) => !esTarifaGeneral(f)).map((f) => txt(f.cplan)))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
 }
 
-/** Filtro de cobertura: la fila 'N' (todas) siempre aplica. */
+/** Filtro de cobertura: la fila de todas las coberturas siempre aplica. */
 export function filtrarPorCobertura(filas: FilaCasco[], cober: string): FilaCasco[] {
   if (!cober) return filas;
-  return filas.filter((f) => !('ccober' in f) || txt(f.ccober).toUpperCase() === 'N' || txt(f.ccober) === cober);
+  return filas.filter((f) => !('ccober' in f) || esTodas(f.ccober) || txt(f.ccober) === cober);
 }
 
 export function coberturasDisponibles(filas: FilaCasco[]): string[] {
-  return [...new Set(filas.map((f) => txt(f.ccober)).filter((c) => c && c.toUpperCase() !== 'N'))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  return [...new Set(filas.map((f) => txt(f.ccober)).filter((c) => c && !esTodas(c)))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
 }
 
 export function avisoPlanesPropios(propios: string[]): string | null {

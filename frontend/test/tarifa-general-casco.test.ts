@@ -59,3 +59,14 @@ describe('tarifa general de casco', () => {
     assert.deepEqual(coberturasDisponibles(g), ['1', '2']);
   });
 });
+
+describe('rangos de suma (ccober 0 = todas)', () => {
+  const rangos = [{ cplan: 'N', ccober: '0', crango: 1 }, { cplan: 'N', ccober: 0, crango: 2 }];
+  it('no quedan vacíos al venir con un filtro de cobertura de otra pestaña', () => {
+    assert.equal(filtrarPorCobertura(rangos, '28').length, 2);
+  });
+  it('se leen como «Todas» y no ofrecen el 0 en el selector', () => {
+    assert.equal(etiquetaCoberturaCasco('0'), 'Todas');
+    assert.deepEqual(coberturasDisponibles(rangos), []);
+  });
+});
