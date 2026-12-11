@@ -36,6 +36,7 @@ import {
   planesPropios,
   tarifaGeneralCasco,
 } from '@/lib/tarifa-general-casco';
+import { EditarTasasCasco } from './EditarTasasCasco';
 import { DialogoConfirmarEscritura, EstadoEscritura, useEscritura } from './EscrituraConfirmada';
 
 type Fila = Record<string, unknown>;
@@ -96,7 +97,7 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
   const [historial, setHistorial] = useState<VersionCasco[]>([]);
   const [errorCarga, setErrorCarga] = useState<ErrorEntendible | null>(null);
   const [noDisponibleCarga, setNoDisponibleCarga] = useState(false);
-  const [tabla, setTabla] = useState<'tasas' | 'factores' | 'rangos'>('tasas');
+  const [tabla, setTabla] = useState<'tasas' | 'factores' | 'rangos' | 'editar'>('tasas');
   const [cober, setCober] = useState('');
   const [form, setForm] = useState<AjusteCascoForm | null>(null);
   const [intento, setIntento] = useState(false);
@@ -138,7 +139,7 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
     () => avisoPlanesPropios(planesPropios([...(datos?.tasas ?? []), ...(datos?.factores ?? []), ...(datos?.rangos ?? []), ...(datos?.planes ?? [])])),
     [datos],
   );
-  const filas = generales[tabla].filas as Fila[];
+  const filas = (tabla === 'editar' ? [] : generales[tabla].filas) as Fila[];
   const coberturas = useMemo(() => coberturasDisponibles(filas), [filas]);
   const visibles = useMemo(() => filtrarPorCobertura(filas, cober) as Fila[], [filas, cober]);
   const columnas = useMemo(() => columnasDe2(visibles), [visibles]);
@@ -263,7 +264,7 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
             <p className="font-bold">Un ajuste afecta a todos los planes que calculan casco por características.</p>
             <p className="mt-1">
               Casco no es un ramo aparte: son las coberturas 1 (Amplia), 2 (Pérdida total) y 28 (Pérdida parcial) del ramo 18. Las
-              versiones son globales; aquí no se edita tasa por tasa.
+              versiones son globales. Para cambiar valores celda por celda (tasas y factores) usa «Editar tasas»; los rangos de suma son de solo lectura.
             </p>
           </div>
         </div>
@@ -497,6 +498,7 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
                     ['tasas', 'Tasas por antigüedad'],
                     ['factores', 'Factores por tipo y uso'],
                     ['rangos', 'Rangos de suma'],
+                    ['editar', 'Editar tasas'],
                   ] as const
                 ).map(([id, t]) => (
                   <button
@@ -506,13 +508,13 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
                     aria-current={id === tabla ? 'page' : undefined}
                     className={cn('rounded-lg px-3 py-1.5 font-semibold', id === tabla ? 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200' : 'text-slate-600 hover:bg-slate-50')}
                   >
-                    {t} ({generales[id].filas.length})
+                    {id === 'editar' ? t : `${t} (${generales[id].filas.length})`}
                   </button>
                 ))}
               </nav>
               {avisoPropios && <p role="note" className="text-slate-600">{avisoPropios}</p>}
               <div className="flex flex-wrap gap-3">
-                {coberturas.length > 1 && (
+                {tabla !== 'editar' && coberturas.length > 1 && (
                   <select aria-label="Cobertura" className="h-9 rounded-md border border-border bg-background px-2 text-xs" value={cober} onChange={(e) => setCober(e.target.value)}>
                     <option value="">Todas las coberturas</option>
                     {coberturas.map((c) => (
@@ -523,7 +525,9 @@ export function TasaCascoPanel({ cramo, soloLectura, onCambio }: { cramo: number
                   </select>
                 )}
               </div>
-              {visibles.length ? (
+              {tabla === 'editar' ? (
+                <EditarTasasCasco cramo={cramo} editable={!soloLectura} tasas={datos.tasas as Fila[]} rangos={datos.rangos as Fila[]} factores={datos.factores as Fila[]} onAplicado={alTerminar} />
+              ) : visibles.length ? (
                 <>
                   <TablaSoloLectura filas={visibles.slice(0, MAX_FILAS)} columnas={columnas} />
                   {visibles.length > MAX_FILAS && <p className="text-slate-500">Se muestran {MAX_FILAS} de {visibles.length} filas: filtra por cobertura.</p>}

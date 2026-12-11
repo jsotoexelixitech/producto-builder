@@ -386,6 +386,26 @@ export class Sis2000Fase2Controller {
     return this.fase2.listarVersionesCasco(cramo, limit);
   }
 
+  @Get('auto/:cramo/tasa-casco/ediciones')
+  listarEdicionesCasco(@Param('cramo') cramo: string, @Query('limit') limit?: string) {
+    return this.fase2.listarEdicionesCasco(cramo, limit);
+  }
+
+  /** Edición celda por celda (ntasa / nfactor): rige de inmediato. */
+  @Roles(UserRole.PRODUCT_MANAGER)
+  @Post('auto/:cramo/tasa-casco/ediciones')
+  aplicarEdicionCasco(@Param('cramo') cramo: string, @Body() body: Cuerpo, @CurrentUser() user: AuthUserPayload) {
+    const { cuerpo, motivo } = separarMotivo(body);
+    return this.fase2.aplicarEdicionCasco(cramo, cuerpo, contextoCambio(user, motivo ?? cuerpo.motivo));
+  }
+
+  @Roles(UserRole.PRODUCT_MANAGER)
+  @Post('auto/:cramo/tasa-casco/ediciones/:id/deshacer')
+  deshacerEdicionCasco(@Param('cramo') cramo: string, @Param('id') id: string, @Body() body: Cuerpo, @CurrentUser() user: AuthUserPayload) {
+    const { cuerpo, motivo } = separarMotivo(body);
+    return this.fase2.deshacerEdicionCasco(cramo, id, cuerpo, contextoCambio(user, motivo ?? cuerpo.motivo));
+  }
+
   /** Vista previa de un ajuste (no escribe). */
   @Post('auto/:cramo/tasa-casco/vista-previa')
   vistaPreviaCasco(@Param('cramo') cramo: string, @Body() body: Cuerpo) {

@@ -17,6 +17,7 @@ import {
   aQuienVende,
   aTarifaCoberturaPlan,
   aCancelarCasco,
+  aEdicionCasco,
   aRevisarCasco,
   aTarifaDias,
   aDeduciblesAuto,
@@ -578,6 +579,33 @@ export class ConfiguradorFase2Service {
     if (t(cuerpo.motivo).length < 10) throw new BadRequestException('Indica el motivo de la propuesta (mínimo 10 caracteres).');
     if (!(Number(cuerpo.cusuario) > 0)) throw new BadRequestException('Indica tu usuario de Sis2000 (cusuario) con permiso para proponer.');
     return this.versionCasco(n, ctx, `auto/${n}/tasa-casco/versiones`, cuerpo, { operacion: 'proponer', ...cuerpo });
+  }
+
+  /** Historial de ediciones celda por celda (tasa de casco). */
+  listarEdicionesCasco(cramo: string, limit?: string) {
+    const n = Math.min(Math.max(Number(limit) || 50, 1), 200);
+    return this.leer(`auto/${this.ramo(cramo)}/tasa-casco/ediciones?limit=${n}`);
+  }
+
+  /** Aplica de inmediato cambios de marangoano.ntasa y macobtipo.nfactor: { cusuario, motivo, celdas }. */
+  aplicarEdicionCasco(cramo: string, body: Obj, ctx?: ContextoCambio) {
+    const n = this.ramo(cramo);
+    const cuerpo = aEdicionCasco(body);
+    if (t(cuerpo.motivo).length < 10) throw new BadRequestException('Indica el motivo del cambio (mínimo 10 caracteres).');
+    if (!(Number(cuerpo.cusuario) > 0)) throw new BadRequestException('Indica tu usuario de Sis2000 (cusuario).');
+    const celdas = cuerpo.celdas as { marangoano: unknown[]; macobtipo: unknown[] };
+    if (celdas.marangoano.length + celdas.macobtipo.length === 0) throw new BadRequestException('No hay celdas que cambiar.');
+    return this.versionCasco(n, ctx, `auto/${n}/tasa-casco/ediciones`, cuerpo, { operacion: 'editar-celdas', ...cuerpo });
+  }
+
+  /** Deshace una edición; con forzar: true pisa las celdas que ya cambiaron (409 VALOR_CAMBIADO sin forzar). */
+  deshacerEdicionCasco(cramo: string, id: string, body: Obj, ctx?: ContextoCambio) {
+    const n = this.ramo(cramo);
+    if (!/^[0-9]+$/.test(t(id))) throw new BadRequestException('Falta la edición.');
+    const cuerpo: Obj = { cusuario: Number(body.cusuario), motivo: t(body.motivo), ...(body.forzar === true ? { forzar: true } : {}) };
+    if (t(cuerpo.motivo).length < 10) throw new BadRequestException('Indica el motivo (mínimo 10 caracteres).');
+    if (!(Number(cuerpo.cusuario) > 0)) throw new BadRequestException('Indica tu usuario de Sis2000 (cusuario).');
+    return this.versionCasco(n, ctx, `auto/${n}/tasa-casco/ediciones/${enc(id)}/deshacer`, cuerpo, { operacion: 'deshacer-edicion', edicion: t(id), ...cuerpo });
   }
 
   /** Publicar = aprobar (doble control: otro usuario de Sis2000 que el que propuso). */

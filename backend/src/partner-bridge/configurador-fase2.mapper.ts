@@ -409,6 +409,32 @@ export function aCancelarCasco(p: Obj) {
   return limpio({ cusuario: num(p.cusuario), motivo: texto(p.motivo).slice(0, 500) });
 }
 
+/**
+ * Edición celda por celda de la tasa de casco: solo se dejan las columnas que se pueden editar
+ * (marangoano.ntasa y macobtipo.nfactor) con sus llaves; el resto se descarta. Textos sin espacios a la derecha.
+ */
+export function aEdicionCasco(p: Obj) {
+  const c = (p.celdas && typeof p.celdas === 'object' ? p.celdas : {}) as Obj;
+  const tasa = (f: Obj) => ({
+    cplan: texto(f.cplan),
+    ccober: texto(f.ccober),
+    ctipo: texto(f.ctipo),
+    cuso: texto(f.cuso),
+    crango: texto(f.crango),
+    fano: texto(f.fano),
+    ntasa: num(f.ntasa),
+  });
+  const factor = (f: Obj) => ({ cplan: texto(f.cplan), ccober: texto(f.ccober), ctipo: texto(f.ctipo), cuso: texto(f.cuso), nfactor: num(f.nfactor) });
+  return {
+    cusuario: num(p.cusuario),
+    motivo: texto(p.motivo).slice(0, 500),
+    celdas: {
+      marangoano: lista(c.marangoano).map(tasa).filter((f) => f.ntasa !== undefined),
+      macobtipo: lista(c.macobtipo).map(factor).filter((f) => f.nfactor !== undefined),
+    },
+  };
+}
+
 /** Respuesta de un GET: `data` tal cual; si es lista y el sobre trae total/paginación, se conserva junto a las filas. */
 export function leerSobre(body: Obj): unknown {
   const { status: _s, message: _m, data, ...resto } = body ?? {};

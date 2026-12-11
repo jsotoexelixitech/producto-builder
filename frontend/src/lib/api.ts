@@ -763,6 +763,25 @@ export const api = {
   vistaPreviaSis2000Casco: (cramo: number, body: CuerpoF2) => enviar('POST', `/core/sis2000/auto/${encodeURIComponent(String(cramo))}/tasa-casco/vista-previa`, body),
   /** Propuesta: AJUSTE (movimiento, porcentaje, alcance, filtros) o RESTAURACION (version_id); siempre con cusuario y motivo. */
   crearSis2000VersionCasco: (cramo: number, body: CuerpoF2) => enviar('POST', `/core/sis2000/auto/${encodeURIComponent(String(cramo))}/tasa-casco/versiones`, body),
+  /**
+   * Aplica una edición celda por celda (solo marangoano.ntasa y macobtipo.nfactor): { cusuario, motivo, celdas }.
+   * Rige de inmediato. Responde { id, celdas_cambiadas, antes, despues }. 409 con codigo VERSION_SYSIP_EN_CURSO = hay una
+   * versión pendiente o aprobada en el Tarificador de SysIP. Un 404 (ruta aún no desplegada) se trata como 501.
+   */
+  aplicarEdicionSis2000Casco: async (cramo: number, body: CuerpoF2) => {
+    try {
+      return await enviar('POST', `/core/sis2000/auto/${encodeURIComponent(String(cramo))}/tasa-casco/ediciones`, body);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) throw new ApiError(e.message, 501, { ruta: e.ruta, metodo: e.metodo });
+      throw e;
+    }
+  },
+  /** Historial de ediciones por celda: { id, fecha, cusuario, motivo, celdas_cambiadas, revertida_por_id, revierte_id, detalle? }. */
+  listarEdicionesSis2000Casco: (cramo: number, limit = 50) =>
+    request<unknown>(`/core/sis2000/auto/${encodeURIComponent(String(cramo))}/tasa-casco/ediciones?limit=${limit}`),
+  /** Deshace una edición: { cusuario, motivo }. 409 con { conflictos } si hay celdas que ya no valen el «después»; reenviar con forzar: true. */
+  deshacerEdicionSis2000Casco: (cramo: number, id: string | number, body: CuerpoF2) =>
+    enviar('POST', `/core/sis2000/auto/${encodeURIComponent(String(cramo))}/tasa-casco/ediciones/${encodeURIComponent(String(id))}/deshacer`, body),
   /** Publicar = aprobar: { cusuario (distinto del que propuso), comentario? }. */
   publicarSis2000VersionCasco: (cramo: number, versionId: string, body: CuerpoF2) =>
     enviar('POST', `/core/sis2000/auto/${encodeURIComponent(String(cramo))}/tasa-casco/versiones/${encodeURIComponent(versionId)}/publicar`, body),

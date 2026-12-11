@@ -1102,6 +1102,7 @@ export class PartnerBridgeService {
       statusCode?: number;
       advertencias?: unknown;
       codigo?: unknown;
+      conflictos?: unknown;
     };
 
     if (!res.ok || parsed.status === false) {
@@ -1112,7 +1113,10 @@ export class PartnerBridgeService {
       const dataAdv =
         parsed.data && typeof parsed.data === 'object' ? (parsed.data as { advertencias?: unknown }).advertencias : undefined;
       const advertencias = Array.isArray(parsed.advertencias) ? parsed.advertencias : Array.isArray(dataAdv) ? dataAdv : undefined;
-      this.throwNestHttpError(res.status, message, advertencias, typeof parsed.codigo === 'string' ? parsed.codigo : undefined);
+      const dataConf =
+        parsed.data && typeof parsed.data === 'object' ? (parsed.data as { conflictos?: unknown }).conflictos : undefined;
+      const conflictos = Array.isArray(parsed.conflictos) ? parsed.conflictos : Array.isArray(dataConf) ? dataConf : undefined;
+      this.throwNestHttpError(res.status, message, advertencias, typeof parsed.codigo === 'string' ? parsed.codigo : undefined, conflictos);
     }
 
     return parsed as T;
@@ -1136,7 +1140,7 @@ export class PartnerBridgeService {
     return err.message;
   }
 
-  private throwNestHttpError(status: number, message: string | string[], advertencias?: unknown[], codigo?: string): never {
+  private throwNestHttpError(status: number, message: string | string[], advertencias?: unknown[], codigo?: string, conflictos?: unknown[]): never {
     if (status === 502 || status === 503 || status === 504) {
       throw new BadGatewayException(message);
     }
@@ -1155,6 +1159,8 @@ export class PartnerBridgeService {
         ...(advertencias?.length ? { advertencias } : {}),
         // Código estable de nest-api (p. ej. ESCRITURA_DESACTIVADA, CLIENTE_EXISTE) para que el front no deduzca por el texto.
         ...(codigo ? { codigo } : {}),
+        // Celdas cuyo valor ya no es el «después» al deshacer una edición de casco (409 VALOR_CAMBIADO).
+        ...(conflictos?.length ? { conflictos } : {}),
       },
       status,
     );

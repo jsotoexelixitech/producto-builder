@@ -12,6 +12,7 @@ import {
   aDescRec,
   aEditarFrecuencia,
   aEditarProducto,
+  aEdicionCasco,
   aVersionCasco,
   aFrecuencia,
   aQuienVende,
@@ -241,6 +242,20 @@ describe('configurador fase 2: respaldo antes de escribir', () => {
     await assert.rejects(async () => fase2.rechazarVersionCasco('18', '7', { cusuario: 5 }, ctx), BadRequestException);
     await fase2.publicarVersionCasco('18', '7', { cusuario: 6, comentario: 'ok' }, ctx);
     assert.deepEqual(nest.llamadas, ['POST auto/18/tasa-casco/versiones/7/publicar']);
+  });
+
+  it('tasa de casco: edición por celda valida, limpia el cuerpo y llama a las 2 rutas', async () => {
+    const { nest, fase2 } = montar();
+    const celdas = { marangoano: [{ cplan: 'N ', ccober: 'N', ctipo: '3', cuso: '1', crango: 1, fano: 0, ntasa: '3,5', otro: 1 }], macobtipo: [{ cplan: 'N', ccober: '1', ctipo: '3', cuso: '1', nfactor: 1.2 }] };
+    await assert.rejects(async () => fase2.aplicarEdicionCasco('18', { cusuario: 5, motivo: 'corto', celdas }, ctx), BadRequestException);
+    await assert.rejects(async () => fase2.aplicarEdicionCasco('18', { cusuario: 0, motivo: 'motivo suficiente', celdas }, ctx), BadRequestException);
+    await assert.rejects(async () => fase2.aplicarEdicionCasco('18', { cusuario: 5, motivo: 'motivo suficiente', celdas: {} }, ctx), BadRequestException);
+    assert.deepEqual(nest.llamadas, []);
+    await fase2.aplicarEdicionCasco('18', { cusuario: '5', motivo: ' motivo suficiente ', celdas: { ...celdas, marangoano: [{ ...celdas.marangoano[0], ntasa: 3.5 }] } }, ctx);
+    await assert.rejects(async () => fase2.deshacerEdicionCasco('18', 'x', { cusuario: 5, motivo: 'motivo suficiente' }, ctx), BadRequestException);
+    await fase2.deshacerEdicionCasco('18', '12', { cusuario: 5, motivo: 'motivo suficiente', forzar: true }, ctx);
+    assert.deepEqual(nest.llamadas, ['POST auto/18/tasa-casco/ediciones', 'POST auto/18/tasa-casco/ediciones/12/deshacer']);
+    assert.deepEqual(aEdicionCasco({ cusuario: 5, motivo: 'm', celdas }).celdas.marangoano, [{ cplan: 'N', ccober: 'N', ctipo: '3', cuso: '1', crango: '1', fano: '0', ntasa: undefined }].filter(() => false));
   });
 
   it('clave de sección del ramo', () => {
