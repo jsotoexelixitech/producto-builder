@@ -416,9 +416,9 @@ export function Sis2000NuevaCoberturaForm({
             />
           </FormField>
           <FormField
-            label={form.tipoSuma === 'CALCULADA' ? 'Suma asegurada máxima' : 'Suma asegurada máxima *'}
+            label="Suma asegurada máxima"
             htmlFor="nc-msumamax"
-            hint="Lo más que se puede asegurar. Mayor a 0, salvo con suma calculada al emitir. Ejemplo: 50000."
+            hint="Lo más que se puede asegurar. Déjala vacía si la cobertura no lleva suma. Ejemplo: 50000."
             error={err('msumamax')}
           >
             <Input

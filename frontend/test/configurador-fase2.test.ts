@@ -183,7 +183,7 @@ describe('coberturas del plan', () => {
     }
     assert.equal(sinTasaNiPrima({ valor: '2.5' }), false);
     assert.ok(validarCoberturaPlan({ ...base, modo: 'prima', valor: '-1' }, true).valor);
-    assert.ok(validarCoberturaPlan({ ...base, modo: 'tasa', valor: '', msumamax: '' }, true).msumamax);
+    assert.deepEqual(validarCoberturaPlan({ ...base, modo: 'tasa', valor: '', msumamax: '' }, true), {});
   });
 
   it('última obligatoria y personas con parentescos sin repetir', () => {

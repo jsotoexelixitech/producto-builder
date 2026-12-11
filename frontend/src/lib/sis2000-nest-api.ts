@@ -248,7 +248,8 @@ export function validatePlanPayload(payload: Record<string, unknown>): string[] 
     if (type === 'cosas') {
       // suma_calculada: la suma llega al emitir (unidades × valor por unidad); se graba 0 sin prima ni tasa.
       if (c.suma_calculada === true) return;
-      if (!(Number(c.msumamax) > 0)) errores.push(`${n}: msumamax debe ser mayor a 0.`);
+      // La suma máxima no es obligatoria: hay coberturas que no llevan (el SIS no la exige). Solo se rechazan negativos.
+      if (Number(c.msumamax) < 0 || Number(c.msumamin) < 0) errores.push(`${n}: la suma asegurada no puede ser negativa.`);
       // Prima y tasa son opcionales: con las dos en 0 se graba 0 (RCV usa macattip.ptasaexc; en patrimoniales la
       // prima la fija Técnico o el cotizador al emitir). Solo se rechazan los negativos.
       if (Number(c.mprima) < 0 || Number(c.pprima) < 0) errores.push(`${n}: la prima (mprima) y la tasa (pprima) no pueden ser negativas.`);

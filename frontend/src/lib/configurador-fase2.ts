@@ -557,9 +557,9 @@ export function validarCoberturaPlan(f: CoberturaPlanForm, nueva: boolean): Part
   const min = aNumero(f.msumamin);
   const max = aNumero(f.msumamax);
   if (!vacio(f.msumamin) && (min === undefined || min < 0)) e.msumamin = 'La suma mínima es un número de 0 o más.';
-  if (vacio(f.msumamax)) e.msumamax = 'Escribe la suma asegurada máxima.';
-  else if (max === undefined || max < 0) e.msumamax = 'La suma máxima es un número de 0 o más.';
-  if (!e.msumamin && !e.msumamax && min !== undefined && max !== undefined && min > max) e.msumamin = 'La suma mínima no puede ser mayor que la máxima.';
+  // Vacía = 0: hay coberturas que no llevan suma asegurada.
+  if (!vacio(f.msumamax) && (max === undefined || max < 0)) e.msumamax = 'La suma máxima es un número de 0 o más (vacía si la cobertura no lleva suma).';
+  if (!e.msumamin && !e.msumamax && min !== undefined && max !== undefined && max > 0 && min > max) e.msumamin = 'La suma mínima no puede ser mayor que la máxima.';
   // Auto: tarifa general y sin prima no llevan valor; con prima exige valor > 0 (la tasa por antigüedad usa sus tramos).
   if (f.cobro === 'general' || f.cobro === 'sin_prima' || (f.cobro === 'con_prima' && f.sub === 'tasa_antiguedad')) return e;
   const v = aNumero(f.valor);

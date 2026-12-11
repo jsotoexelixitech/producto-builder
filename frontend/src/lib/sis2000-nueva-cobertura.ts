@@ -166,16 +166,13 @@ export function validarNuevaCobertura(
   // Con suma calculada al emitir la suma máxima y la tasa/prima de la tarifa son opcionales (0 si vacías).
   const calculada = f.tipoSuma === 'CALCULADA';
   Object.assign(e, validarSumaConfig(f));
-  if (calculada) {
-    if (f.msumamax.trim() && (!esNumero(f.msumamax) || Number(f.msumamax) < 0)) e.msumamax = 'La suma máxima no puede ser negativa (déjala vacía o en 0).';
-  } else if (!f.msumamax.trim()) {
-    e.msumamax = 'Escribe la suma asegurada máxima (por ejemplo, 50.000).';
-  } else if (!esNumero(f.msumamax) || Number(f.msumamax) <= 0) {
-    e.msumamax = 'La suma asegurada máxima debe ser mayor a 0.';
+  // La suma máxima nunca es obligatoria: hay coberturas que no llevan suma asegurada (vacía se graba 0).
+  if (f.msumamax.trim() && (!esNumero(f.msumamax) || Number(f.msumamax) < 0)) {
+    e.msumamax = 'La suma máxima no puede ser negativa (déjala vacía si la cobertura no lleva suma).';
   }
   if (f.msumamin.trim()) {
     if (!esNumero(f.msumamin) || Number(f.msumamin) < 0) e.msumamin = 'La suma mínima no puede ser negativa (déjala vacía para 0).';
-    else if (esNumero(f.msumamax) && Number(f.msumamin) > Number(f.msumamax)) {
+    else if (f.msumamax.trim() && esNumero(f.msumamax) && Number(f.msumamax) > 0 && Number(f.msumamin) > Number(f.msumamax)) {
       e.msumamin = `La suma mínima (${miles(Number(f.msumamin))}) no puede ser mayor que la máxima (${miles(Number(f.msumamax))}). Inviértelas o, si es una suma fija, pon el mismo monto en ambas.`;
     }
   }

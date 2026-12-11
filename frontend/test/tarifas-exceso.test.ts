@@ -78,8 +78,10 @@ describe('validatePlanPayload: tasa o prima opcional en cosas', () => {
     assert.deepEqual(validatePlanPayload(plan({ msumamax: 50000, pprima: 0.5 })), []);
   });
 
-  it('mantiene suma máxima > 0, tarifa obligatoria y suma_calculada; rechaza negativos', () => {
-    assert.match(validatePlanPayload(plan({ msumamax: 0, mprima: 0, pprima: 0 })).join(' '), /msumamax debe ser mayor a 0/);
+  it('suma máxima opcional, tarifa obligatoria y suma_calculada; rechaza negativos', () => {
+    assert.deepEqual(validatePlanPayload(plan({ msumamax: 0, mprima: 0, pprima: 0 })), []);
+    assert.deepEqual(validatePlanPayload(plan({})), []);
+    assert.match(validatePlanPayload(plan({ msumamax: -1 })).join(' '), /no puede ser negativa/);
     assert.match(validatePlanPayload(plan({ msumamax: 100, ctarifa: '' })).join(' '), /falta ctarifa/);
     assert.deepEqual(validatePlanPayload(plan({ msumamax: 0, suma_calculada: true })), []);
     assert.match(validatePlanPayload(plan({ msumamax: 100, pprima: -1 })).join(' '), /no pueden ser negativas/);
